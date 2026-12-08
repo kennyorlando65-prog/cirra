@@ -1,3 +1,8 @@
+import 'dart:async';
+
+import 'package:cirra/data/cache.dart';
+import 'package:cirra/data/location_service.dart';
+import 'package:cirra/data/open_meteo.dart';
 import 'package:cirra/data/repository.dart';
 import 'package:cirra/main.dart';
 import 'package:cirra/models/weather.dart';
@@ -192,6 +197,101 @@ void main() {
     });
   });
 
+  // Regression: switching city mid-refresh used to show the wrong city.
+  // refresh() returned early while _isRefreshing, so the new city's fetch was
+  // dropped and the old response then overwrote the bundle and the cache.
+  group('city switch race', () {
+    test('a superseded fetch cannot overwrite the newer city', () async {
+      final api = _ControllableApi();
+      final cache = _RecordingCache();
+      final c = WeatherController(api: api, cache: cache);
+
+      const lagos = SavedPlace(name: 'Lagos', latitude: 6.5, longitude: 3.4);
+      const abuja = SavedPlace(name: 'Abuja', latitude: 9.1, longitude: 7.4);
+
+      // Start on Lagos and leave its fetch in flight.
+      final first = c.setPlace(lagos);
+      await Future<void>.delayed(Duration.zero);
+      expect(api.pending, 1, reason: 'Lagos fetch should be in flight');
+
+      // Switch to Abuja while Lagos is still in flight. The new fetch must
+      // NOT be dropped.
+      final second = c.setPlace(abuja);
+      await Future<void>.delayed(Duration.zero);
+      expect(
+        api.pending,
+        2,
+        reason: 'switching city mid-refresh must start a new fetch',
+      );
+
+      // Abuja answers first, then the stale Lagos response lands late.
+      api.complete(1, _bundle(
+        dust: 10,
+        pm10: 20,
+        humidity: 60,
+        windDir: 180,
+        windSpeed: 5,
+        month: 12,
+        placeName: 'Abuja',
+      ));
+      await second;
+
+      api.complete(0, _bundle(
+        dust: 20,
+        pm10: 30,
+        humidity: 70,
+        windDir: 200,
+        windSpeed: 9,
+        month: 12,
+        placeName: 'Lagos',
+      ));
+      await first;
+
+      // The late Lagos response must be discarded entirely.
+      expect(c.bundle?.placeName, 'Abuja');
+      expect(c.place?.name, 'Abuja');
+      expect(
+        cache.writes.map((b) => b.placeName).toList(),
+        ['Abuja'],
+        reason: 'only the winning request may write the cache',
+      );
+      expect(c.isRefreshing, isFalse);
+      expect(c.isOffline, isFalse);
+    });
+
+    test('a superseded failure does not mark the app offline', () async {
+      final api = _ControllableApi();
+      final c = WeatherController(api: api, cache: _RecordingCache());
+
+      const lagos = SavedPlace(name: 'Lagos', latitude: 6.5, longitude: 3.4);
+      const abuja = SavedPlace(name: 'Abuja', latitude: 9.1, longitude: 7.4);
+
+      final first = c.setPlace(lagos);
+      await Future<void>.delayed(Duration.zero);
+      final second = c.setPlace(abuja);
+      await Future<void>.delayed(Duration.zero);
+
+      api.complete(1, _bundle(
+        dust: 10,
+        pm10: 20,
+        humidity: 60,
+        windDir: 180,
+        windSpeed: 5,
+        month: 12,
+        placeName: 'Abuja',
+      ));
+      await second;
+
+      // The stale Lagos request fails after Abuja already succeeded.
+      api.fail(0, const OpenMeteoException('stale timeout'));
+      await first;
+
+      expect(c.isOffline, isFalse, reason: 'a stale failure is not our failure');
+      expect(c.error, isNull);
+      expect(c.bundle?.placeName, 'Abuja');
+    });
+  });
+
   // This class of test is what catches a missing launcher icon: resolving the
   // app icon is a real resource lookup, and it fails loudly if none exists.
   group('app shell', () {
@@ -233,8 +333,9 @@ void main() {
 
     // Regression: opening a sheet used to throw because jumpToPage ran before
     // the PageView was mounted ("PageController has no clients"), so every
-    // dock icon appeared to do nothing. This walks all four.
-    testWidgets('every dock icon opens its sheet', (tester) async {
+    // dock icon appeared to do nothing. This taps all four and asserts each
+    // one actually renders its own content, not just that nothing threw.
+    testWidgets('every dock icon opens its sheet with content', (tester) async {
       await tester.binding.setSurfaceSize(const Size(412, 915));
       final state = AppState(
         weather: _SeededController(_bundle(
@@ -250,14 +351,31 @@ void main() {
       await tester.pumpWidget(CirraApp(state: state));
       await tester.pump(const Duration(milliseconds: 200));
 
-      for (final label in ['Hourly', 'Forecast', 'Air', 'Details']) {
+      // Each dock label must open the sheet whose header it names.
+      const expected = {
+        'Hourly': 'NEXT 24 HOURS',
+        'Forecast': '7 DAYS',
+        'Air': 'AIR',
+        'Details': 'DETAILS',
+      };
+
+      for (final entry in expected.entries) {
+        final label = entry.key;
+        final header = entry.value;
+
         await tester.tap(find.text(label));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 700));
+
         expect(
           tester.takeException(),
           isNull,
           reason: 'tapping $label threw',
+        );
+        expect(
+          find.text(header),
+          findsOneWidget,
+          reason: 'tapping $label did not show the "$header" sheet',
         );
       }
       await tester.binding.setSurfaceSize(null);
@@ -321,6 +439,7 @@ WeatherBundle _bundle({
   int code = 0,
   double cloud = 10,
   int offset = 0,
+  String placeName = 'Test',
 }) {
   final base = DateTime.utc(2026, month, 15, 0);
 
@@ -386,9 +505,54 @@ WeatherBundle _bundle({
     ),
     utcOffsetSeconds: offset,
     timezone: 'UTC',
-    placeName: 'Test',
+    placeName: placeName,
     latitude: 6.5,
     longitude: 3.4,
     fetchedAt: base,
   );
+}
+
+/// An [OpenMeteo] whose fetches stay in flight until the test resolves them,
+/// so a city switch can be made mid-refresh deterministically.
+class _ControllableApi extends OpenMeteo {
+  final List<Completer<WeatherBundle>> _calls = [];
+
+  /// Number of fetches started but not yet completed.
+  int get pending => _calls.where((c) => !c.isCompleted).length;
+
+  @override
+  Future<WeatherBundle> fetch({
+    required double latitude,
+    required double longitude,
+    required String placeName,
+  }) {
+    final c = Completer<WeatherBundle>();
+    _calls.add(c);
+    return c.future;
+  }
+
+  void complete(int index, WeatherBundle bundle) {
+    if (!_calls[index].isCompleted) _calls[index].complete(bundle);
+  }
+
+  void fail(int index, Object error) {
+    if (!_calls[index].isCompleted) _calls[index].completeError(error);
+  }
+}
+
+/// A [WeatherCache] that records every write instead of touching
+/// SharedPreferences, so the test can prove only the winning request wrote.
+class _RecordingCache extends WeatherCache {
+  final List<WeatherBundle> writes = [];
+
+  @override
+  Future<WeatherBundle?> read() async => null;
+
+  @override
+  Future<void> write(WeatherBundle bundle) async {
+    writes.add(bundle);
+  }
+
+  @override
+  Future<void> clear() async {}
 }
