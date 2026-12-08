@@ -41,3 +41,9 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Signing material — never commit these. The keystore lives in the
+# KEYSTORE_BASE64 repository secret and is decoded during the CI build.
+*.jks
+*.keystore
+android/key.properties
