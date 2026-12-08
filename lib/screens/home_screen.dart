@@ -127,11 +127,13 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     if (_sheetIndex != null) {
       // Already open: slide the content sideways, do not re-open.
       setState(() => _sheetIndex = index);
-      _pageCtrl.animateToPage(
-        index,
-        duration: const Duration(milliseconds: 340),
-        curve: Curves.easeOutCubic,
-      );
+      if (_pageCtrl.hasClients) {
+        _pageCtrl.animateToPage(
+          index,
+          duration: const Duration(milliseconds: 340),
+          curve: Curves.easeOutCubic,
+        );
+      }
       return;
     }
 
@@ -139,8 +141,15 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       _sheetIndex = index;
       _dragOffset = 0;
     });
-    _pageCtrl.jumpToPage(index);
     _sheetCtrl.forward(from: 0);
+
+    // The PageView is not mounted yet on the first open, so jumpToPage would
+    // throw ("PageController has no clients"). Jump once the frame that builds
+    // it has been laid out.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_pageCtrl.hasClients) return;
+      _pageCtrl.jumpToPage(index);
+    });
 
     // Snapshot the sky once and blur it once — no live blur per frame.
     final img = await _captureFrosted();
@@ -231,7 +240,8 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
             ),
           ),
 
-          // Content.
+          // Content. The text block is flexible so a long headline shrinks
+          // instead of pushing the dock off the bottom of the screen.
           SafeArea(
             bottom: false,
             child: Column(
@@ -248,12 +258,16 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                       : timeLabel(bundle.local(previewUtc)),
                 ),
                 const SizedBox(height: 26),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 34),
-                  child: Text(
-                    headline.text,
-                    textAlign: TextAlign.center,
-                    style: CirraTheme.headlineStyle,
+                Flexible(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 34),
+                    child: Text(
+                      headline.text,
+                      textAlign: TextAlign.center,
+                      maxLines: 4,
+                      overflow: TextOverflow.ellipsis,
+                      style: CirraTheme.headlineStyle,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 22),
@@ -273,7 +287,11 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
               child: Center(child: _offlineChip()),
             ),
 
-          // Dock.
+          // Sheet overlay. Drawn before the dock so the dock stays on top and
+          // remains tappable while a sheet is open.
+          if (_sheetIndex != null) _buildSheetOverlay(bundle, harmattan),
+
+          // Dock. Always visible at the bottom edge, above the sheet.
           Positioned(
             left: 0,
             right: 0,
@@ -286,9 +304,6 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
               ),
             ),
           ),
-
-          // Sheet overlay.
-          if (_sheetIndex != null) _buildSheetOverlay(bundle, harmattan),
         ],
       ),
     );
@@ -369,9 +384,13 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     );
   }
 
+  // Height reserved for the dock (70px bar + 10px bottom padding).
+  static const double _dockHeight = 80;
+
   Widget _buildSheetOverlay(WeatherBundle bundle, HarmattanVerdict harmattan) {
     final screenH = MediaQuery.sizeOf(context).height;
-    final sheetH = screenH * 0.62;
+    // Leave room for the dock and the status bar on short screens.
+    final sheetH = (screenH * 0.62).clamp(320.0, screenH - 120 - _dockHeight);
 
     return Positioned.fill(
       child: AnimatedBuilder(
@@ -416,7 +435,9 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
               Positioned(
                 left: 0,
                 right: 0,
-                bottom: 0,
+                // Sit above the dock so the four icons stay visible and
+                // tappable while a sheet is open.
+                bottom: _dockHeight,
                 child: Transform.translate(
                   offset: Offset(0, (1 - slide) * sheetH + _dragOffset),
                   child: GestureDetector(
