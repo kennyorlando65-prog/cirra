@@ -31,6 +31,15 @@ jobs:
           channel: stable
           cache: true
 
+      # The Gradle wrapper jar is a binary, so it is not committed. Fetch the
+      # one matching the distribution in gradle-wrapper.properties.
+      - name: Fetch the Gradle wrapper jar
+        run: |
+          curl -sSL -o android/gradle/wrapper/gradle-wrapper.jar \
+            https://raw.githubusercontent.com/gradle/gradle/v8.12.0/gradle/wrapper/gradle-wrapper.jar
+          chmod +x android/gradlew
+          ls -lh android/gradle/wrapper/gradle-wrapper.jar
+
       - name: Install dependencies
         run: flutter pub get
 
