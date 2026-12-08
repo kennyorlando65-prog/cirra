@@ -9,6 +9,34 @@ falling at that hour, the dust in the air.
 
 Built in Flutter for Android. No account, no backend, no tracking.
 
+## Download and install
+
+**Direct download — always the newest build:**
+
+### → https://github.com/kennyorlando65-prog/cirra/releases/latest/download/app-release.apk
+
+That link never changes. It always serves the APK from the most recent release,
+so you can bookmark it and skip the Releases page entirely. Opening it on the
+phone downloads the file straight to `Downloads/`.
+
+On the phone:
+
+1. Open the link above in the phone's browser.
+2. If prompted, allow the browser to **install unknown apps**
+   (Settings → Apps → your browser → Install unknown apps → Allow).
+3. Open the downloaded `app-release.apk` and tap **Install**.
+4. If Play Protect shows a warning, tap **More details → Install anyway**.
+   That warning appears because the app is not distributed through Play, not
+   because anything is wrong with the file.
+
+**If an older Cirra is already installed, uninstall it first.** Builds before
+v1.0.24 were signed with a throwaway debug key, so Android refuses to update
+over them. Uninstalling once is enough — every build from v1.0.24 onward shares
+one fixed key and will update in place.
+
+See **[INSTALL.md](INSTALL.md)** for the longer version, including what to do if
+the install still fails.
+
 ## What it does
 
 **Home screen**
@@ -76,16 +104,27 @@ shown in **Settings → About Cirra**.
 ## Building the APK
 
 The APK is built by GitHub Actions, not by hand. Every push to `main`, every
-`v*` tag, and every manual run produces an `app-release.apk`.
+`v*` tag, and every manual run produces an `app-release.apk` and publishes it as
+a release.
 
-See **[INSTALL.md](INSTALL.md)** for how to download and install it on a phone.
-
-To build locally instead, with Flutter 3.50.2 or newer:
+To build locally, with Flutter 3.50.2 or newer:
 
 ```bash
 flutter pub get
 flutter build apk --release
 # build/app/outputs/flutter-apk/app-release.apk
+```
+
+A local build with no keystore falls back to the debug key, so it still installs
+— but it will not update over a CI build. To sign locally with the real key,
+put the keystore at `android/cirra-release.jks` and create
+`android/key.properties`:
+
+```properties
+storeFile=cirra-release.jks
+storePassword=<your store password>
+keyAlias=cirra
+keyPassword=<your key password>
 ```
 
 On your own machine you can also run it straight to a connected phone:
@@ -96,11 +135,26 @@ flutter run
 
 ### Signing
 
-The release build is **debug-signed** (see `android/app/build.gradle.kts`), which
-is what lets it install on any phone without you generating a keystore. That is
-fine for sideloading and personal use. It is **not** suitable for Google Play —
-Play requires a real upload keystore, and an app signed with debug keys can never
-be updated through Play afterwards.
+Every CI build is signed with **one fixed release keystore**, so a new APK
+installs over an older one as a normal update. The keystore is not in the repo;
+it is stored as a base64 repository secret and decoded during the build.
+
+Four repository secrets are required (Settings → Secrets and variables →
+Actions → Repository secrets):
+
+| Secret | What it holds |
+|---|---|
+| `KEYSTORE_BASE64` | the `.jks` file, base64-encoded |
+| `KEYSTORE_PASSWORD` | the keystore password |
+| `KEY_ALIAS` | the key alias (`cirra`) |
+| `KEY_PASSWORD` | the key password |
+
+The workflow fails loudly if `KEYSTORE_BASE64` is missing, and it runs
+`apksigner verify` on the finished APK so a mis-signed build can never be
+published. The certificate fingerprint is printed in the build log.
+
+This is a self-signed key for sideloading a trial build. It is not a Play
+upload key, and this app is not on Play.
 
 ## Project layout
 
