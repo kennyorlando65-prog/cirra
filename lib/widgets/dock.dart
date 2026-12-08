@@ -21,7 +21,7 @@ class Dock extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(18, 0, 18, 10),
       child: Container(
-        height: 62,
+        height: 70,
         decoration: BoxDecoration(
           color: Colors.black.withValues(alpha: 0.22),
           borderRadius: BorderRadius.circular(31),
@@ -104,6 +104,7 @@ class _DockButtonState extends State<_DockButton>
             return SizedBox(
               width: 66,
               child: Column(
+                mainAxisSize: MainAxisSize.min,
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Transform.scale(
@@ -134,14 +135,18 @@ class _DockButtonState extends State<_DockButton>
                     ),
                   ),
                   const SizedBox(height: 1),
-                  Text(
-                    widget.label,
-                    style: CirraTheme.sheetLabel.copyWith(
-                      fontSize: 9.5,
-                      letterSpacing: 0.3,
-                      color: widget.active
-                          ? CirraTheme.accent
-                          : CirraTheme.inkFaint,
+                  Flexible(
+                    child: Text(
+                      widget.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: CirraTheme.sheetLabel.copyWith(
+                        fontSize: 9.5,
+                        letterSpacing: 0.3,
+                        color: widget.active
+                            ? CirraTheme.accent
+                            : CirraTheme.inkFaint,
+                      ),
                     ),
                   ),
                 ],
