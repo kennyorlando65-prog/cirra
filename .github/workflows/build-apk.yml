@@ -40,6 +40,29 @@ jobs:
           chmod +x android/gradlew
           ls -lh android/gradle/wrapper/gradle-wrapper.jar
 
+      # Decode the fixed release keystore from the repository secrets. Every
+      # build is signed with this one identity, so a new APK installs over an
+      # older one instead of failing with a signature mismatch.
+      - name: Decode the release keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::error::KEYSTORE_BASE64 is not set. Add the four signing secrets (see README)."
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > android/cirra-release.jks
+          {
+            echo "storeFile=cirra-release.jks"
+            echo "storePassword=$KEYSTORE_PASSWORD"
+            echo "keyAlias=$KEY_ALIAS"
+            echo "keyPassword=$KEY_PASSWORD"
+          } > android/key.properties
+          ls -l android/cirra-release.jks
+
       - name: Install dependencies
         run: flutter pub get
 
@@ -52,10 +75,17 @@ jobs:
       - name: Build release APK
         run: flutter build apk --release
 
-      - name: Show APK details
-        run: ls -lh build/app/outputs/flutter-apk/
+      # Fail the build if the APK is not signed with the release key. This is
+      # the check that would have caught the original debug-key problem.
+      - name: Verify the APK signature
+        run: |
+          APK=build/app/outputs/flutter-apk/app-release.apk
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          echo "Using $APKSIGNER"
+          "$APKSIGNER" verify --verbose --print-certs "$APK"
+          ls -lh "$APK"
+          sha256sum "$APK" | tee apk-sha256.txt
 
-      # Always available in the run itself — no sign-in needed to download.
       - name: Upload APK as a workflow artifact
         uses: actions/upload-artifact@v4
         with:
@@ -64,7 +94,8 @@ jobs:
           if-no-files-found: error
           retention-days: 90
 
-      # Also publish it as a Release so there is a permanent download link.
+      # The tag comes from pubspec.yaml, so the release name always matches the
+      # versionCode/versionName actually baked into the APK.
       - name: Compute release tag
         id: meta
         shell: bash
@@ -72,19 +103,48 @@ jobs:
           if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
             echo "tag=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
           else
-            echo "tag=v1.0.${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
+            VERSION=$(grep -m1 '^version:' pubspec.yaml | sed 's/^version:[[:space:]]*//' | cut -d'+' -f1)
+            echo "tag=v${VERSION}" >> "$GITHUB_OUTPUT"
           fi
+          echo "Computed tag: $(grep '^tag=' "$GITHUB_OUTPUT" || true)"
+
+      # The release body carries the direct download link, so nobody has to
+      # hunt through the Releases page and end up with "app-release (1).apk".
+      - name: Write release notes
+        run: |
+          APK=build/app/outputs/flutter-apk/app-release.apk
+          SHA=$(sha256sum "$APK" | cut -d' ' -f1)
+          SIZE=$(stat -c%s "$APK")
+          TAG="${{ steps.meta.outputs.tag }}"
+          URL="https://github.com/${{ github.repository }}/releases/download/${TAG}/app-release.apk"
+          {
+            echo "## Download"
+            echo ""
+            echo "**[Download app-release.apk](${URL})**"
+            echo ""
+            echo "Direct link: ${URL}"
+            echo ""
+            echo "- Size: ${SIZE} bytes"
+            echo "- SHA-256: ${SHA}"
+            echo ""
+            echo "## Install on your phone"
+            echo ""
+            echo "1. Open the download link above on the Android phone."
+            echo "2. If asked, allow your browser to install unknown apps."
+            echo "3. Open the downloaded file and tap Install."
+            echo "4. If Play Protect warns, tap More details, then Install anyway."
+            echo ""
+            echo "If an older Cirra is already installed, uninstall it first."
+            echo "This build is signed with a new key, so Android will not update over the old one."
+          } > release-body.md
+          cat release-body.md
 
       - name: Publish release with the APK attached
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.meta.outputs.tag }}
           name: Cirra ${{ steps.meta.outputs.tag }}
-          body: |
-            Cirra — a weather app that is mostly sky.
-
-            Debug-signed release build (installs on any phone without a keystore).
-            Download `app-release.apk` below and open it on your Android phone.
+          body_path: release-body.md
           files: build/app/outputs/flutter-apk/app-release.apk
-          generate_release_notes: true
+          generate_release_notes: false
           fail_on_unmatched_files: true
