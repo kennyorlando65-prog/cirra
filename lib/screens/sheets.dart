@@ -330,64 +330,70 @@ class AirSheet extends StatelessWidget {
       children: [
         const _SheetHeader('AIR'),
         const SizedBox(height: 16),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // The verdict, stated plainly.
-              _VerdictCard(harmattan: harmattan),
-              const SizedBox(height: 20),
-              Row(
+        // Scrollable so the verdict and metrics never overflow a short screen.
+        Expanded(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.only(bottom: 20),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(
-                    child: _Metric(
-                      label: 'DUST',
-                      value: dust == null ? '\u2014' : '${dust.round()}',
-                      unit: '\u00b5g/m\u00b3',
-                    ),
+                  // The verdict, stated plainly.
+                  _VerdictCard(harmattan: harmattan),
+                  const SizedBox(height: 20),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _Metric(
+                          label: 'DUST',
+                          value: dust == null ? '\u2014' : '${dust.round()}',
+                          unit: '\u00b5g/m\u00b3',
+                        ),
+                      ),
+                      Expanded(
+                        child: _Metric(
+                          label: 'PM10',
+                          value: pm10 == null ? '\u2014' : '${pm10.round()}',
+                          unit: '\u00b5g/m\u00b3',
+                        ),
+                      ),
+                    ],
                   ),
-                  Expanded(
-                    child: _Metric(
-                      label: 'PM10',
-                      value: pm10 == null ? '\u2014' : '${pm10.round()}',
-                      unit: '\u00b5g/m\u00b3',
-                    ),
+                  const SizedBox(height: 18),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _Metric(
+                          label: 'PM2.5',
+                          value: pm25 == null ? '\u2014' : '${pm25.round()}',
+                          unit: '\u00b5g/m\u00b3',
+                        ),
+                      ),
+                      Expanded(
+                        child: _Metric(
+                          label: 'VISIBILITY',
+                          value: vis == null ? '\u2014' : visibilityLabel(vis),
+                          unit: '',
+                        ),
+                      ),
+                    ],
                   ),
+                  const SizedBox(height: 22),
+                  if (harmattan.signals.isNotEmpty) ...[
+                    Text('SIGNALS', style: CirraTheme.sheetLabel),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 7,
+                      runSpacing: 7,
+                      children: harmattan.signals
+                          .map((s) => _Chip(text: s))
+                          .toList(),
+                    ),
+                  ],
                 ],
               ),
-              const SizedBox(height: 18),
-              Row(
-                children: [
-                  Expanded(
-                    child: _Metric(
-                      label: 'PM2.5',
-                      value: pm25 == null ? '\u2014' : '${pm25.round()}',
-                      unit: '\u00b5g/m\u00b3',
-                    ),
-                  ),
-                  Expanded(
-                    child: _Metric(
-                      label: 'VISIBILITY',
-                      value: vis == null ? '\u2014' : visibilityLabel(vis),
-                      unit: '',
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 22),
-              if (harmattan.signals.isNotEmpty) ...[
-                Text('SIGNALS', style: CirraTheme.sheetLabel),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 7,
-                  runSpacing: 7,
-                  children: harmattan.signals
-                      .map((s) => _Chip(text: s))
-                      .toList(),
-                ),
-              ],
-            ],
+            ),
           ),
         ),
       ],
@@ -509,7 +515,7 @@ class DetailsSheet extends StatelessWidget {
                   children: [
                     Expanded(
                       child: _Metric(
-                        label: 'WIND',
+                        label: 'WIND ',
                         value: '${wind.round()}',
                         unit: 'km/h ${windDirLabel(windDir)}',
                       ),
