@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ic_launcher_background">#0B1B2B</color>
+    <!-- Cirra's night-sky base. Used as the window background so there is never
+         a white or black flash before the first Flutter frame. -->
+    <color name="cirra_bg">#FF0B1B2B</color>
 </resources>
