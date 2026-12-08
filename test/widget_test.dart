@@ -230,7 +230,75 @@ void main() {
       expect(theme.scaffoldBackgroundColor, CirraTheme.bg);
       expect(theme.colorScheme.primary, CirraTheme.accent);
     });
+
+    // Regression: opening a sheet used to throw because jumpToPage ran before
+    // the PageView was mounted ("PageController has no clients"), so every
+    // dock icon appeared to do nothing. This walks all four.
+    testWidgets('every dock icon opens its sheet', (tester) async {
+      await tester.binding.setSurfaceSize(const Size(412, 915));
+      final state = AppState(
+        weather: _SeededController(_bundle(
+          dust: 20,
+          pm10: 30,
+          humidity: 70,
+          windDir: 200,
+          windSpeed: 9,
+          month: 12,
+        )),
+        fahrenheit: false,
+      );
+      await tester.pumpWidget(CirraApp(state: state));
+      await tester.pump(const Duration(milliseconds: 200));
+
+      for (final label in ['Hourly', 'Forecast', 'Air', 'Details']) {
+        await tester.tap(find.text(label));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 700));
+        expect(
+          tester.takeException(),
+          isNull,
+          reason: 'tapping $label threw',
+        );
+      }
+      await tester.binding.setSurfaceSize(null);
+    });
+
+    // Regression: a long headline used to push the dock off the bottom.
+    testWidgets('dock stays on screen with a long headline', (tester) async {
+      await tester.binding.setSurfaceSize(const Size(360, 640));
+      final state = AppState(
+        weather: _SeededController(_bundle(
+          dust: 300,
+          pm10: 400,
+          humidity: 18,
+          windDir: 45,
+          windSpeed: 20,
+          month: 1,
+        )),
+        fahrenheit: false,
+      );
+      await tester.pumpWidget(CirraApp(state: state));
+      await tester.pump(const Duration(milliseconds: 200));
+
+      expect(tester.takeException(), isNull);
+      final dock = tester.getRect(find.text('Hourly'));
+      expect(dock.bottom, lessThanOrEqualTo(640));
+      await tester.binding.setSurfaceSize(null);
+    });
   });
+}
+
+/// A controller that hands back a fixed bundle, so a sheet can be opened in a
+/// test without any network or GPS.
+class _SeededController extends WeatherController {
+  _SeededController(this._seed);
+
+  final WeatherBundle _seed;
+
+  @override
+  Future<void> start({place}) async {
+    debugBundle = _seed;
+  }
 }
 
 /// A controller that never touches the network, so widget tests are hermetic.
