@@ -26,6 +26,14 @@ class WeatherController extends ChangeNotifier {
   WeatherBundle? _bundle;
   WeatherBundle? get bundle => _bundle;
 
+  /// Test seam: lets a widget test hand the controller a fixed bundle so a
+  /// sheet can be opened without any network or GPS.
+  @visibleForTesting
+  set debugBundle(WeatherBundle? value) {
+    _bundle = value;
+    notifyListeners();
+  }
+
   bool _isOffline = false;
   bool get isOffline => _isOffline;
 
