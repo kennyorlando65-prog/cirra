@@ -3,4 +3,12 @@
     <!-- Cirra's night-sky base. Used as the window background so there is never
          a white or black flash before the first Flutter frame. -->
     <color name="cirra_bg">#FF0B1B2B</color>
+
+    <!-- The launcher icon and the splash screen both reference this name:
+           drawable/launch_background.xml
+           drawable-v21/launch_background.xml
+           mipmap-anydpi-v26/ic_launcher.xml
+         It must exist or AAPT2 fails resource linking with
+         "resource color/ic_launcher_background not found". -->
+    <color name="ic_launcher_background">#FF0B1B2B</color>
 </resources>

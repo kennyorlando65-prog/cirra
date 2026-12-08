@@ -48,6 +48,15 @@ class WeatherController extends ChangeNotifier {
 
   bool _started = false;
 
+  /// Monotonic id for the newest in-flight request.
+  ///
+  /// Switching city while a fetch is in flight used to be a silent data bug:
+  /// [refresh] returned early when [_isRefreshing] was true, so the new city's
+  /// fetch was dropped, and the old response then overwrote the bundle and the
+  /// cache with the *previous* city's weather. Every request now carries an id
+  /// and a response is only allowed to land if it is still the newest one.
+  int _requestId = 0;
+
   /// Loads cache, then refreshes. Safe to call more than once.
   Future<void> start({SavedPlace? place}) async {
     if (_started) return;
@@ -85,7 +94,9 @@ class WeatherController extends ChangeNotifier {
   Future<void> refresh() async {
     final p = _place;
     if (p == null) return;
-    if (_isRefreshing) return;
+
+    // Claim this request. Any response that is not the newest one is dropped.
+    final id = ++_requestId;
     _isRefreshing = true;
     notifyListeners();
 
@@ -95,16 +106,24 @@ class WeatherController extends ChangeNotifier {
         longitude: p.longitude,
         placeName: p.name,
       );
+      // A newer city was picked while this was in flight: discard it, and do
+      // not touch the bundle or the cache.
+      if (id != _requestId) return;
       _bundle = fresh;
       _isOffline = false;
       _error = null;
       await cache.write(fresh);
     } catch (e) {
+      if (id != _requestId) return;
       _isOffline = true;
       _error = e.toString();
     } finally {
-      _isRefreshing = false;
-      notifyListeners();
+      // Only the newest request owns the spinner. A superseded one must not
+      // clear the flag the newer request is still using.
+      if (id == _requestId) {
+        _isRefreshing = false;
+        notifyListeners();
+      }
     }
   }
 }
