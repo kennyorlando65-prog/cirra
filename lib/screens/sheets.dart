@@ -515,7 +515,7 @@ class DetailsSheet extends StatelessWidget {
                   children: [
                     Expanded(
                       child: _Metric(
-                        label: 'WIND ',
+                        label: 'WIND',
                         value: '${wind.round()}',
                         unit: 'km/h ${windDirLabel(windDir)}',
                       ),
