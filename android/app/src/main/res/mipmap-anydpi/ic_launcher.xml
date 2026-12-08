@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Legacy launcher icon for Android 7.x and older, which have no adaptive icons.
+     Same mark, full-bleed on the navy field. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- background field -->
+    <path
+        android:fillColor="#0B1B2B"
+        android:pathData="M0,0 L108,0 L108,108 L0,108 Z" />
+
+    <!-- glow rings -->
+    <path
+        android:fillColor="#1FFFF3D0"
+        android:pathData="M54,60 m-28,0 a28,28 0 1,0 56,0 a28,28 0 1,0 -56,0" />
+    <path
+        android:fillColor="#30FFF3D0"
+        android:pathData="M54,60 m-19,0 a19,19 0 1,0 38,0 a19,19 0 1,0 -38,0" />
+
+    <!-- sun -->
+    <path
+        android:fillColor="#FFF3D0"
+        android:pathData="M54,60 m-12,0 a12,12 0 1,0 24,0 a12,12 0 1,0 -24,0" />
+
+    <!-- horizon cut-out -->
+    <path
+        android:fillColor="#0B1B2B"
+        android:pathData="M20,60 L88,60 L88,70 L20,70 Z" />
+
+    <!-- horizon line -->
+    <path
+        android:fillColor="#FFF3D0"
+        android:pathData="M28,59.3 L80,59.3 L80,61 L28,61 Z" />
+
+    <!-- dust -->
+    <path
+        android:fillColor="#5CE8D3A8"
+        android:pathData="M54,68 m-1.8,0 a1.8,1.8 0 1,0 3.6,0 a1.8,1.8 0 1,0 -3.6,0" />
+    <path
+        android:fillColor="#45E8D3A8"
+        android:pathData="M41,74 m-1.2,0 a1.2,1.2 0 1,0 2.4,0 a1.2,1.2 0 1,0 -2.4,0" />
+</vector>
