@@ -330,6 +330,10 @@ class AtmospherePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final rect = Offset.zero & size;
 
+    // Nothing may paint outside the box. Without this a layer that overshoots
+    // (a glow, a streak) can leave the edge of the screen unpainted.
+    canvas.clipRect(rect);
+
     // 1. Sky gradient.
     final sky = Paint()
       ..shader = ui.Gradient.linear(
@@ -602,6 +606,10 @@ class _AtmosphereViewState extends State<AtmosphereView>
             p.y = -20;
             p.x = math.Random().nextDouble() * size.width;
           }
+          // Rain drifts left, so a streak that leaves the left edge re-enters
+          // on the right. Without this the field slowly starves on one side
+          // and the rain stops covering the full width.
+          if (p.x < -20) p.x = size.width + 20;
         case ParticleKind.snow:
           p.y += p.vy * 0.35 * dt * 60;
           p.x += math.sin(_time * 0.8 + p.phase) * 0.5;
@@ -609,6 +617,8 @@ class _AtmosphereViewState extends State<AtmosphereView>
             p.y = -10;
             p.x = math.Random().nextDouble() * size.width;
           }
+          if (p.x < -10) p.x = size.width + 10;
+          if (p.x > size.width + 10) p.x = -10;
         case ParticleKind.dust:
           p.x += p.vx * 0.25 * dt * 60;
           p.y += math.sin(_time * 0.4 + p.phase) * 0.12;
@@ -616,6 +626,7 @@ class _AtmosphereViewState extends State<AtmosphereView>
             p.x = -10;
             p.y = math.Random().nextDouble() * size.height;
           }
+          if (p.x < -10) p.x = size.width + 10;
         case ParticleKind.none:
           break;
       }
@@ -659,19 +670,33 @@ class _AtmosphereViewState extends State<AtmosphereView>
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final size = Size(constraints.maxWidth, constraints.maxHeight);
+        // Fill whatever box we are handed. If the parent is unbounded (a
+        // Column, say) fall back to the screen, so the sky can never collapse
+        // to a zero-width strip with a bare edge beside it.
+        final screen = MediaQuery.sizeOf(context);
+        final w = constraints.hasBoundedWidth && constraints.maxWidth.isFinite
+            ? constraints.maxWidth
+            : screen.width;
+        final h = constraints.hasBoundedHeight && constraints.maxHeight.isFinite
+            ? constraints.maxHeight
+            : screen.height;
+        final size = Size(w, h);
+
         if (size != _lastSize) {
           _lastSize = size;
           _builtFor = ParticleKind.none; // force a rebuild at the new size
           _buildParticles(size);
         }
         return RepaintBoundary(
-          child: CustomPaint(
-            size: size,
-            painter: AtmospherePainter(
-              state: widget.state,
-              particles: _particles,
-              time: _time,
+          // SizedBox.expand makes the paint surface exactly the parent's box,
+          // so every layer spans the full width and height.
+          child: SizedBox.expand(
+            child: CustomPaint(
+              painter: AtmospherePainter(
+                state: widget.state,
+                particles: _particles,
+                time: _time,
+              ),
             ),
           ),
         );
