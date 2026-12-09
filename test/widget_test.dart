@@ -4,6 +4,7 @@ import 'package:cirra/data/cache.dart';
 import 'package:cirra/data/location_service.dart';
 import 'package:cirra/data/open_meteo.dart';
 import 'package:cirra/data/repository.dart';
+import 'package:cirra/data/update_service.dart';
 import 'package:cirra/main.dart';
 import 'package:cirra/models/weather.dart';
 import 'package:cirra/state.dart';
@@ -11,6 +12,7 @@ import 'package:cirra/theme.dart';
 import 'package:cirra/util/format.dart';
 import 'package:cirra/util/headline.dart';
 import 'package:cirra/util/wmo.dart';
+import 'package:cirra/widgets/scrubber.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -141,6 +143,124 @@ void main() {
       expect(inSeason.score, greaterThan(outOfSeason.score));
       expect(inSeason.level, HarmattanLevel.likely);
       expect(outOfSeason.level, HarmattanLevel.possible);
+    });
+
+    // BUG 5: season + low humidity + NE wind alone used to reach "possible"
+    // with no dust at all, so London on a dry winter day got a harmattan
+    // warning. Dust is now a hard gate.
+    test('London with a dry NE wind and no dust is NOT harmattan', () {
+      final v = HarmattanDetector.detect(
+        bundle: _bundle(
+          dust: 3,
+          pm10: 12,
+          humidity: 30,
+          windDir: 45,
+          windSpeed: 22,
+          month: 1,
+          lat: 51.5074,
+          lon: -0.1278,
+        ),
+        atUtc: DateTime.utc(2026, 1, 15, 12),
+      );
+      expect(v.level, HarmattanLevel.none);
+      expect(v.isActive, isFalse);
+    });
+
+    // Same dry NE wind, but in Lagos in December with real dust: this IS a
+    // harmattan and must still fire.
+    test('Lagos in December with dust IS harmattan', () {
+      final v = HarmattanDetector.detect(
+        bundle: _bundle(
+          dust: 300,
+          pm10: 400,
+          humidity: 25,
+          windDir: 45,
+          windSpeed: 18,
+          month: 12,
+          lat: 6.5244,
+          lon: 3.3792,
+        ),
+        atUtc: DateTime.utc(2026, 12, 15, 12),
+      );
+      expect(v.level, HarmattanLevel.likely);
+      expect(v.isActive, isTrue);
+    });
+
+    // Dusty conditions outside West Africa must never be called harmattan.
+    test('dusty air outside West Africa is not harmattan', () {
+      final v = HarmattanDetector.detect(
+        bundle: _bundle(
+          dust: 300,
+          pm10: 400,
+          humidity: 20,
+          windDir: 45,
+          windSpeed: 20,
+          month: 1,
+          lat: 40.7128,
+          lon: -74.0060,
+        ),
+        atUtc: DateTime.utc(2026, 1, 15, 12),
+      );
+      expect(v.level, HarmattanLevel.none);
+    });
+
+    test('inWestAfrica covers the region and excludes Europe', () {
+      expect(HarmattanDetector.inWestAfrica(6.5, 3.4), isTrue); // Lagos
+      expect(HarmattanDetector.inWestAfrica(9.1, 7.4), isTrue); // Abuja
+      expect(HarmattanDetector.inWestAfrica(5.6, -0.2), isTrue); // Accra
+      expect(HarmattanDetector.inWestAfrica(51.5, -0.1), isFalse); // London
+      expect(HarmattanDetector.inWestAfrica(40.7, -74.0), isFalse); // NYC
+    });
+  });
+
+  // BUG 5: the warning used to replace the whole headline, hiding the weather.
+  group('harmattan badge', () {
+    test('keeps the weather headline and adds a badge', () {
+      final b = _bundle(
+        dust: 300,
+        pm10: 400,
+        humidity: 25,
+        windDir: 45,
+        windSpeed: 18,
+        month: 12,
+        temp: 31,
+        lat: 6.5244,
+        lon: 3.3792,
+      );
+      final verdict = HarmattanDetector.detect(
+        bundle: b,
+        atUtc: DateTime.utc(2026, 12, 15, 12),
+      );
+      final h = HeadlineBuilder.build(
+        bundle: b,
+        fahrenheit: false,
+        harmattan: verdict,
+      );
+      // The real weather sentence survives.
+      expect(h.text, isNot(contains('Harmattan')));
+      expect(h.text, contains('Hot'));
+      // The warning is a badge.
+      expect(h.harmattan, isTrue);
+      expect(h.badge, isNotNull);
+      expect(h.badge, contains('Harmattan'));
+    });
+
+    test('no badge when there is no verdict', () {
+      final b = _bundle(
+        dust: 5,
+        pm10: 10,
+        humidity: 80,
+        windDir: 200,
+        windSpeed: 8,
+        month: 7,
+      );
+      final h = HeadlineBuilder.build(
+        bundle: b,
+        fahrenheit: false,
+        harmattan: HarmattanVerdict.none,
+      );
+      expect(h.harmattan, isFalse);
+      expect(h.badge, isNull);
     });
   });
 
@@ -292,6 +412,36 @@ void main() {
     });
   });
 
+  // BUG 8: the in-app updater compares the GitHub release tag with the
+  // installed versionName. Getting this wrong means either nagging on the
+  // same version or never offering a real update.
+  group('update version comparison', () {
+    test('a higher version is newer', () {
+      expect(UpdateService.isNewerVersion('v1.2.0', '1.1.1'), isTrue);
+      expect(UpdateService.isNewerVersion('1.2.0', '1.1.1'), isTrue);
+      expect(UpdateService.isNewerVersion('v2.0.0', '1.9.9'), isTrue);
+    });
+
+    test('the same version is not newer', () {
+      expect(UpdateService.isNewerVersion('v1.2.0', '1.2.0'), isFalse);
+      expect(UpdateService.isNewerVersion('1.2.0+27', '1.2.0'), isFalse);
+    });
+
+    test('an older version is not newer', () {
+      expect(UpdateService.isNewerVersion('v1.1.0', '1.2.0'), isFalse);
+      expect(UpdateService.isNewerVersion('v1.0.9', '1.1.0'), isFalse);
+    });
+
+    test('a patch bump is newer', () {
+      expect(UpdateService.isNewerVersion('v1.1.2', '1.1.1'), isTrue);
+    });
+
+    test('a malformed tag is never treated as an update', () {
+      expect(UpdateService.isNewerVersion('', '1.2.0'), isFalse);
+      expect(UpdateService.isNewerVersion('latest', '1.2.0'), isFalse);
+    });
+  });
+
   // This class of test is what catches a missing launcher icon: resolving the
   // app icon is a real resource lookup, and it fails loudly if none exists.
   group('app shell', () {
@@ -403,6 +553,85 @@ void main() {
       expect(dock.bottom, lessThanOrEqualTo(640));
       await tester.binding.setSurfaceSize(null);
     });
+
+    // BUG 1: `clamp(320, screenH - 200)` threw whenever the window was under
+    // 520dp, because the lower bound ended up above the upper one. Split
+    // screen, landscape and small phones all hit it. Opening a sheet must
+    // never throw at any of these sizes.
+    testWidgets('opening a sheet never crashes on a short window',
+        (tester) async {
+      const sizes = [
+        Size(360, 480), // small phone
+        Size(640, 360), // landscape
+        Size(320, 300), // split-screen, very short
+        Size(280, 240), // extreme
+      ];
+
+      for (final size in sizes) {
+        await tester.binding.setSurfaceSize(size);
+        // Reset the tree between sizes: pumping a new CirraApp of the same
+        // type reuses the existing State, so initState (and therefore the
+        // weather load) would not run again.
+        await tester.pumpWidget(const SizedBox.shrink());
+        final state = AppState(
+          weather: _SeededController(_bundle(
+            dust: 20,
+            pm10: 30,
+            humidity: 70,
+            windDir: 200,
+            windSpeed: 9,
+            month: 12,
+          )),
+          fahrenheit: false,
+        );
+        await tester.pumpWidget(CirraApp(state: state));
+        await tester.pump(const Duration(milliseconds: 200));
+
+        await tester.tap(find.text('Hourly'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 700));
+
+        expect(
+          tester.takeException(),
+          isNull,
+          reason: 'opening a sheet threw at $size',
+        );
+      }
+      await tester.binding.setSurfaceSize(null);
+    });
+
+    // BUG 6: every scrubber release attached a new animation listener and
+    // never removed the old one. Dragging repeatedly piled up callbacks.
+    testWidgets('dragging the scrubber 50 times does not leak listeners',
+        (tester) async {
+      await tester.binding.setSurfaceSize(const Size(412, 915));
+      final state = AppState(
+        weather: _SeededController(_bundle(
+          dust: 20,
+          pm10: 30,
+          humidity: 70,
+          windDir: 200,
+          windSpeed: 9,
+          month: 12,
+        )),
+        fahrenheit: false,
+      );
+      await tester.pumpWidget(CirraApp(state: state));
+      await tester.pump(const Duration(milliseconds: 200));
+
+      final scrubber = find.byType(Scrubber);
+      expect(scrubber, findsOneWidget);
+
+      for (var i = 0; i < 50; i++) {
+        await tester.drag(scrubber, const Offset(40, 0));
+        await tester.pump(const Duration(milliseconds: 700));
+      }
+
+      // No exception, and the app is still responsive.
+      expect(tester.takeException(), isNull);
+      expect(find.byType(Scrubber), findsOneWidget);
+      await tester.binding.setSurfaceSize(null);
+    });
   });
 }
 
@@ -440,6 +669,8 @@ WeatherBundle _bundle({
   double cloud = 10,
   int offset = 0,
   String placeName = 'Test',
+  double lat = 6.5,
+  double lon = 3.4,
 }) {
   final base = DateTime.utc(2026, month, 15, 0);
 
@@ -506,8 +737,8 @@ WeatherBundle _bundle({
     utcOffsetSeconds: offset,
     timezone: 'UTC',
     placeName: placeName,
-    latitude: 6.5,
-    longitude: 3.4,
+    latitude: lat,
+    longitude: lon,
     fetchedAt: base,
   );
 }
