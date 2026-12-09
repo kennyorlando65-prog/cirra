@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Widget metadata.
+
+  minWidth/minHeight are in dp and are the 2x2 cell size; resizeMode lets the
+  launcher stretch it to 4x2 without a second provider. updatePeriodMillis is
+  30 minutes — the shortest interval Android honours for a periodic widget
+  refresh. The Flutter side also pushes an update on every successful fetch.
+-->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:initialLayout="@layout/cirra_widget"
+    android:minWidth="110dp"
+    android:minHeight="110dp"
+    android:targetCellWidth="2"
+    android:targetCellHeight="2"
+    android:resizeMode="horizontal|vertical"
+    android:updatePeriodMillis="1800000"
+    android:widgetCategory="home_screen"
+    android:previewLayout="@layout/cirra_widget"
+    android:description="@string/widget_description" />

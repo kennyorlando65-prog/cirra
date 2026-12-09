@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Small 2x2 and wide 4x2 home-screen widget. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:padding="14dp"
+    android:background="@drawable/cirra_widget_bg"
+    android:gravity="center_vertical">
+
+    <TextView
+        android:id="@+id/widget_place"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Cirra"
+        android:textColor="#B9C7DA"
+        android:textSize="11sp"
+        android:maxLines="1"
+        android:ellipsize="end"
+        android:letterSpacing="0.06" />
+
+    <TextView
+        android:id="@+id/widget_temp"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="--"
+        android:textColor="#F2F6FB"
+        android:textSize="34sp"
+        android:maxLines="1"
+        android:includeFontPadding="false"
+        android:paddingTop="2dp" />
+
+    <TextView
+        android:id="@+id/widget_condition"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Open the app"
+        android:textColor="#D6E1EE"
+        android:textSize="12sp"
+        android:maxLines="1"
+        android:ellipsize="end" />
+
+    <TextView
+        android:id="@+id/widget_range"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="-- / --"
+        android:textColor="#8FA3BC"
+        android:textSize="11sp"
+        android:maxLines="1"
+        android:paddingTop="3dp" />
+
+</LinearLayout>

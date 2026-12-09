@@ -15,10 +15,15 @@ class WeatherController extends ChangeNotifier {
   final WeatherCache cache;
   final LocationService location;
 
+  /// Called after a successful fetch so the home-screen widget can be updated
+  /// with the newest numbers. Injected so tests stay hermetic.
+  Future<void> Function(WeatherBundle bundle)? onBundleUpdated;
+
   WeatherController({
     OpenMeteo? api,
     WeatherCache? cache,
     LocationService? location,
+    this.onBundleUpdated,
   })  : api = api ?? OpenMeteo(),
         cache = cache ?? WeatherCache(),
         location = location ?? LocationService(api ?? OpenMeteo());
@@ -47,6 +52,9 @@ class WeatherController extends ChangeNotifier {
   SavedPlace? get place => _place;
 
   bool _started = false;
+
+  /// How old data may be before a resume bothers to refetch.
+  static const Duration staleAfter = Duration(minutes: 15);
 
   /// Monotonic id for the newest in-flight request.
   ///
@@ -91,6 +99,18 @@ class WeatherController extends ChangeNotifier {
     await refresh();
   }
 
+  /// Refetches only when the data on screen is older than [staleAfter].
+  /// Used on resume so a quick app switch does not hammer the API.
+  Future<void> refreshIfStale() async {
+    final b = _bundle;
+    if (b == null) {
+      await refresh();
+      return;
+    }
+    final age = DateTime.now().toUtc().difference(b.fetchedAt);
+    if (age >= staleAfter) await refresh();
+  }
+
   Future<void> refresh() async {
     final p = _place;
     if (p == null) return;
@@ -113,6 +133,14 @@ class WeatherController extends ChangeNotifier {
       _isOffline = false;
       _error = null;
       await cache.write(fresh);
+      // Only the winning request may push to the home-screen widget.
+      if (id == _requestId) {
+        try {
+          await onBundleUpdated?.call(fresh);
+        } catch (_) {
+          // A widget failure must never break the app.
+        }
+      }
     } catch (e) {
       if (id != _requestId) return;
       _isOffline = true;

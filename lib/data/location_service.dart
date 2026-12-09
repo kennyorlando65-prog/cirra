@@ -1,4 +1,7 @@
+import 'dart:convert';
+
 import 'package:geolocator/geolocator.dart';
+import 'package:http/http.dart' as http;
 
 import 'open_meteo.dart';
 
@@ -52,6 +55,9 @@ class LocationResult {
 }
 
 class LocationService {
+  // Kept for API compatibility with callers that pass the weather client in;
+  // reverse geocoding now uses BigDataCloud, not Open-Meteo's forward geocoder.
+  // ignore: unused_field
   final OpenMeteo _api;
   LocationService(this._api);
 
@@ -105,20 +111,58 @@ class LocationService {
     }
   }
 
-  /// Open-Meteo's geocoder is forward-only, so we ask for the nearest named
-  /// place by searching the rounded coordinates' region. Falls back to a
-  /// coordinate label when nothing sensible comes back.
+  /// True when the phone has already granted location access, so a resume
+  /// check can run without prompting the user again.
+  Future<bool> hasPermission() async {
+    try {
+      final p = await Geolocator.checkPermission();
+      return p == LocationPermission.always ||
+          p == LocationPermission.whileInUse;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Real reverse geocoding.
+  ///
+  /// Open-Meteo's geocoder is forward-only: it matches place *names*, so
+  /// sending it "6.52,3.37" always returned nothing and the app fell back to
+  /// showing raw coordinates. BigDataCloud's reverse-geocode endpoint is free
+  /// and keyless, and actually turns a point into a place name.
+  ///
+  /// If nothing usable comes back we return a clean human label — never a
+  /// coordinate string.
   Future<String> _reverseName(double lat, double lon) async {
     try {
-      // A tiny grid search around the point finds the nearest town name.
-      final results = await _api.searchPlaces(
-        '${lat.toStringAsFixed(2)},${lon.toStringAsFixed(2)}',
-        count: 1,
+      final uri = Uri.https(
+        'api.bigdatacloud.net',
+        '/data/reverse-geocode-client',
+        {
+          'latitude': lat.toStringAsFixed(5),
+          'longitude': lon.toStringAsFixed(5),
+          'localityLanguage': 'en',
+        },
       );
-      if (results.isNotEmpty) return results.first.name;
+      final res = await http
+          .get(uri, headers: {'Accept': 'application/json'})
+          .timeout(const Duration(seconds: 8));
+      if (res.statusCode == 200) {
+        final j = jsonDecode(res.body);
+        if (j is Map<String, dynamic>) {
+          String? pick(String k) {
+            final v = j[k];
+            if (v is String && v.trim().isNotEmpty) return v.trim();
+            return null;
+          }
+
+          // Prefer the city, then the locality, then the state/region.
+          final name = pick('city') ?? pick('locality') ?? pick('principalSubdivision');
+          if (name != null) return name;
+        }
+      }
     } catch (_) {
-      // ignore — fall through to the coordinate label
+      // Network down or the service is unhappy — fall through.
     }
-    return '${lat.toStringAsFixed(2)}\u00b0, ${lon.toStringAsFixed(2)}\u00b0';
+    return 'Near you';
   }
 }

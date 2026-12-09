@@ -6,9 +6,15 @@ import 'wmo.dart';
 /// "Warm and sticky. Rain around 4pm."
 class Headline {
   final String text;
+
+  /// True when a harmattan verdict is active. The headline itself is never
+  /// replaced by the warning — it is shown as a small badge underneath.
   final bool harmattan;
 
-  const Headline(this.text, {this.harmattan = false});
+  /// Short badge text, e.g. "Harmattan haze". Null when there is no warning.
+  final String? badge;
+
+  const Headline(this.text, {this.harmattan = false, this.badge});
 }
 
 class HeadlineBuilder {
@@ -21,10 +27,6 @@ class HeadlineBuilder {
     final tempC = c.temperature;
     final humidity = c.humidity;
 
-    if (harmattan.level != HarmattanLevel.none) {
-      return Headline(harmattan.headline, harmattan: true);
-    }
-
     final feel = _feel(tempC, humidity);
     final rain = _rainPhrase(bundle);
     final sky = _skyPhrase(c.weatherCode, c.cloudCover);
@@ -34,7 +36,14 @@ class HeadlineBuilder {
     if (sky != null) parts.add(sky);
     if (rain != null) parts.add(rain);
 
-    return Headline(parts.join('. ') + '.');
+    // The weather sentence always stands on its own. A harmattan warning is
+    // an addition, never a replacement — it used to swallow the whole
+    // headline, which hid the actual weather.
+    return Headline(
+      parts.join('. ') + '.',
+      harmattan: harmattan.isActive,
+      badge: harmattan.isActive ? harmattan.badge : null,
+    );
   }
 
   static String _feel(double tempC, double humidity) {
@@ -89,12 +98,14 @@ class HarmattanVerdict {
   final HarmattanLevel level;
   final int score;
   final String headline;
+  final String badge;
   final List<String> signals;
 
   const HarmattanVerdict({
     required this.level,
     required this.score,
     required this.headline,
+    required this.badge,
     required this.signals,
   });
 
@@ -102,6 +113,7 @@ class HarmattanVerdict {
     level: HarmattanLevel.none,
     score: 0,
     headline: '',
+    badge: '',
     signals: [],
   );
 
@@ -109,9 +121,24 @@ class HarmattanVerdict {
 }
 
 /// The harmattan is a dry, dusty north-east trade wind off the Sahara that
-/// shows up in West Africa between December and February. We look for five
-/// signals and only claim it when most of them line up.
+/// shows up in West Africa between December and February.
+///
+/// Two hard gates come before any scoring, because the old detector fired on
+/// season + low humidity + a NE wind alone — which is an ordinary dry winter
+/// day in London, Lisbon or Los Angeles, not a harmattan:
+///
+///   1. The location must be inside West Africa.
+///   2. There must be actual dust: high dust/PM10/PM2.5, or low visibility.
+///
+/// Only then do season, humidity and wind direction add weight.
 class HarmattanDetector {
+  /// Rough West Africa box: lat 4..22, lon -17..15.
+  /// Covers Nigeria, Ghana, Niger, Chad, Mali, Burkina Faso, Benin, Togo,
+  /// Côte d'Ivoire, Senegal, Guinea, Cameroon and neighbours.
+  static bool inWestAfrica(double lat, double lon) {
+    return lat >= 4 && lat <= 22 && lon >= -17 && lon <= 15;
+  }
+
   static HarmattanVerdict detect({
     required WeatherBundle bundle,
     required DateTime atUtc,
@@ -122,9 +149,23 @@ class HarmattanDetector {
 
     final dust = air?.dust ?? bundle.air.dust ?? 0;
     final pm10 = air?.pm10 ?? bundle.air.pm10 ?? 0;
+    final pm25 = air?.pm25 ?? bundle.air.pm25 ?? 0;
     final humidity = hour?.humidity ?? bundle.current.humidity;
     final windDir = hour?.windDirection ?? bundle.current.windDirection;
     final windSpeed = hour?.windSpeed ?? bundle.current.windSpeed;
+    final visibility = hour?.visibilityM ?? 24000;
+
+    // ---- Gate 1: must be in West Africa -----------------------------------
+    if (!inWestAfrica(bundle.latitude, bundle.longitude)) {
+      return HarmattanVerdict.none;
+    }
+
+    // ---- Gate 2: there must be real dust in the air -----------------------
+    // Without a dust signature this is just a dry day, not a harmattan.
+    final dusty = dust >= 55 || pm10 >= 80 || pm25 >= 35 || visibility < 5000;
+    if (!dusty) {
+      return HarmattanVerdict.none;
+    }
 
     var score = 0;
     final signals = <String>[];
@@ -145,6 +186,21 @@ class HarmattanDetector {
     } else if (pm10 >= 80) {
       score += 1;
       signals.add('PM10 ${pm10.round()}');
+    }
+
+    // 2b. PM2.5 — fine particulate, also lifted by the same wind.
+    if (pm25 >= 75) {
+      score += 1;
+      signals.add('PM2.5 ${pm25.round()}');
+    }
+
+    // 2c. Visibility — the visible consequence of the haze.
+    if (visibility < 3000) {
+      score += 2;
+      signals.add('visibility ${visibilityLabel(visibility)}');
+    } else if (visibility < 5000) {
+      score += 1;
+      signals.add('visibility ${visibilityLabel(visibility)}');
     }
 
     // 3. Low humidity — harmattan air is bone dry.
@@ -172,13 +228,14 @@ class HarmattanDetector {
       signals.add('in season');
     }
 
-    // Max is 10. 7+ is a confident call, 4-6 is "possible".
+    // Max is 12. 7+ is a confident call, 4-6 is "possible".
     if (score >= 7) {
       return HarmattanVerdict(
         level: HarmattanLevel.likely,
         score: score,
         headline:
             'Harmattan haze. Visibility down \u2014 lip balm and a scarf.',
+        badge: 'Harmattan haze',
         signals: signals,
       );
     }
@@ -188,6 +245,7 @@ class HarmattanDetector {
         score: score,
         headline:
             'Possible harmattan haze. Dust in the air \u2014 keep a scarf handy.',
+        badge: 'Possible harmattan',
         signals: signals,
       );
     }
@@ -195,6 +253,7 @@ class HarmattanDetector {
       level: HarmattanLevel.none,
       score: score,
       headline: '',
+      badge: '',
       signals: signals,
     );
   }
