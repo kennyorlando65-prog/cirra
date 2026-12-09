@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -24,13 +25,22 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
+class _HomeScreenState extends State<HomeScreen>
+    with TickerProviderStateMixin, WidgetsBindingObserver {
   final GlobalKey _skyKey = GlobalKey();
 
   // Scrubber: 0..24 hours ahead of now.
   double _scrubHours = 0;
   late final AnimationController _scrubCtrl;
   Animation<double>? _scrubAnim;
+
+  /// The single listener currently attached to [_scrubCtrl].
+  ///
+  /// Every release used to attach a fresh listener and never remove the old
+  /// one, so dragging repeatedly piled up callbacks that each called
+  /// setState — extra rebuilds and growing memory pressure. We now keep a
+  /// handle to the one active listener and detach it before attaching another.
+  VoidCallback? _scrubListener;
 
   // Sheet.
   int? _sheetIndex;
@@ -48,6 +58,8 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+
     _scrubCtrl = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 620),
@@ -74,6 +86,15 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     });
   }
 
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Coming back from the background: re-check GPS and refresh if the data
+    // has gone stale, so a traveller does not keep seeing the city they left.
+    if (state == AppLifecycleState.resumed) {
+      widget.state.onResume();
+    }
+  }
+
   void _onWeather() {
     if (!mounted) return;
     final b = widget.state.weather.bundle;
@@ -86,9 +107,15 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _tick?.cancel();
     widget.state.weather.removeListener(_onWeather);
     widget.state.removeListener(_onWeather);
+    // Detach the scrubber listener before the controller goes away.
+    if (_scrubListener != null) {
+      _scrubCtrl.removeListener(_scrubListener!);
+      _scrubListener = null;
+    }
     _scrubCtrl.dispose();
     _sheetCtrl.dispose();
     _pageCtrl.dispose();
@@ -104,16 +131,33 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   }
 
   void _releaseScrub() {
+    // Drop the previous listener first: only one may ever be attached.
+    if (_scrubListener != null) {
+      _scrubCtrl.removeListener(_scrubListener!);
+      _scrubListener = null;
+    }
+
     // Ease back to now.
     final from = _scrubHours;
     _scrubAnim = Tween<double>(begin: from, end: 0).animate(
       CurvedAnimation(parent: _scrubCtrl, curve: Curves.easeOutCubic),
     );
+
+    void listener() {
+      if (!mounted) return;
+      setState(() => _scrubHours = _scrubAnim?.value ?? 0);
+    }
+
+    _scrubListener = listener;
+    _scrubCtrl.addListener(listener);
+
     _scrubCtrl.forward(from: 0).whenComplete(() {
+      // The animation is done: detach so nothing lingers between drags.
+      if (_scrubListener != null) {
+        _scrubCtrl.removeListener(_scrubListener!);
+        _scrubListener = null;
+      }
       if (mounted) setState(() => _scrubHours = 0);
-    });
-    _scrubAnim!.addListener(() {
-      if (mounted) setState(() => _scrubHours = _scrubAnim!.value);
     });
   }
 
@@ -242,39 +286,69 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
 
           // Content. The text block is flexible so a long headline shrinks
           // instead of pushing the dock off the bottom of the screen.
+          //
+          // Wrapped in a scroll view so pull-to-refresh works, but the child
+          // is pinned to the viewport height so the existing Spacer-based
+          // layout is unchanged.
           SafeArea(
             bottom: false,
-            child: Column(
-              children: [
-                const Spacer(flex: 3),
-                _buildTemperature(tempC),
-                const SizedBox(height: 6),
-                Scrubber(
-                  hours: _scrubHours,
-                  onChanged: _onScrub,
-                  onRelease: _releaseScrub,
-                  label: _scrubHours < 0.15
-                      ? 'now'
-                      : timeLabel(bundle.local(previewUtc)),
-                ),
-                const SizedBox(height: 26),
-                Flexible(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 34),
-                    child: Text(
-                      headline.text,
-                      textAlign: TextAlign.center,
-                      maxLines: 4,
-                      overflow: TextOverflow.ellipsis,
-                      style: CirraTheme.headlineStyle,
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                return RefreshIndicator(
+                  onRefresh: () => widget.state.refreshNow(),
+                  color: CirraTheme.accent,
+                  backgroundColor: const Color(0xFF0E1A28),
+                  child: SingleChildScrollView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        minHeight: constraints.maxHeight,
+                      ),
+                      child: IntrinsicHeight(
+                        child: Column(
+                        children: [
+                          const Spacer(flex: 3),
+                          _buildTemperature(tempC),
+                          const SizedBox(height: 6),
+                          Scrubber(
+                            hours: _scrubHours,
+                            onChanged: _onScrub,
+                            onRelease: _releaseScrub,
+                            label: _scrubHours < 0.15
+                                ? 'now'
+                                : timeLabel(bundle.local(previewUtc)),
+                          ),
+                          const SizedBox(height: 26),
+                          Flexible(
+                            child: Padding(
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 34),
+                              child: Text(
+                                headline.text,
+                                textAlign: TextAlign.center,
+                                maxLines: 4,
+                                overflow: TextOverflow.ellipsis,
+                                style: CirraTheme.headlineStyle,
+                              ),
+                            ),
+                          ),
+                          // Harmattan is a badge under the headline, never a
+                          // replacement for it.
+                          if (headline.badge != null) ...[
+                            const SizedBox(height: 10),
+                            _harmattanBadge(headline.badge!),
+                          ],
+                          const SizedBox(height: 22),
+                          _buildPlaceLine(bundle),
+                          const Spacer(flex: 4),
+                          const SizedBox(height: 96),
+                        ],
+                        ),
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(height: 22),
-                _buildPlaceLine(bundle),
-                const Spacer(flex: 4),
-                const SizedBox(height: 96),
-              ],
+                );
+              },
             ),
           ),
 
@@ -309,6 +383,34 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     );
   }
 
+  Widget _harmattanBadge(String text) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+      decoration: BoxDecoration(
+        color: const Color(0xFFE8B96A).withValues(alpha: 0.16),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: const Color(0xFFE8B96A).withValues(alpha: 0.45),
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.grain_rounded,
+              size: 12, color: Color(0xFFE8B96A)),
+          const SizedBox(width: 6),
+          Text(
+            text,
+            style: CirraTheme.metaStyle.copyWith(
+              fontSize: 11,
+              color: const Color(0xFFE8B96A),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildTemperature(double tempC) {
     return AnimatedBuilder(
       animation: _tempCtrl,
@@ -321,7 +423,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
             ? (target * Curves.easeOutCubic.transform(_tempCtrl.value)).round()
             : target;
         return Text(
-          '$shown\u00b0',
+          '$shown°',
           style: CirraTheme.tempStyle,
         );
       },
@@ -378,7 +480,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
           const Icon(Icons.cloud_off_rounded,
               size: 13, color: CirraTheme.inkSoft),
           const SizedBox(width: 6),
-          Text('offline \u00b7 showing saved', style: CirraTheme.metaStyle),
+          Text('offline · showing saved', style: CirraTheme.metaStyle),
         ],
       ),
     );
@@ -389,8 +491,16 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
 
   Widget _buildSheetOverlay(WeatherBundle bundle, HarmattanVerdict harmattan) {
     final screenH = MediaQuery.sizeOf(context).height;
+
     // Leave room for the dock and the status bar on short screens.
-    final sheetH = (screenH * 0.62).clamp(320.0, screenH - 120 - _dockHeight);
+    //
+    // This used to be `(screenH * 0.62).clamp(320.0, screenH - 120 - _dockHeight)`,
+    // which throws whenever the window is shorter than 520dp (split-screen,
+    // landscape, small phones) because the lower bound ended up above the
+    // upper one. Clamp can never be given min > max, so the ceiling is floored
+    // at zero and the floor is derived from it.
+    final ceiling = math.max(0.0, screenH - 120 - _dockHeight);
+    final sheetH = math.min(math.max(screenH * 0.62, 0.0), ceiling);
 
     return Positioned.fill(
       child: AnimatedBuilder(
@@ -537,7 +647,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                     size: 44, color: CirraTheme.inkFaint),
                 const SizedBox(height: 20),
                 Text(
-                  problem ?? 'Finding you\u2026',
+                  problem ?? 'Finding you…',
                   textAlign: TextAlign.center,
                   style: CirraTheme.headlineStyle.copyWith(
                     color: CirraTheme.inkSoft,
