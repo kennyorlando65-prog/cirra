@@ -61,7 +61,6 @@ class _DockButton extends StatelessWidget {
   final VoidCallback onTap;
 
   const _DockButton({
-    super.key,
     required this.icon,
     required this.label,
     required this.active,
