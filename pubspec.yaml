@@ -2,8 +2,8 @@ name: cirra
 description: "Cirra — a weather app that is mostly sky."
 publish_to: 'none'
 
-# versionName 1.2.0 / versionCode 27
-version: 1.2.0+27
+# versionName 1.2.1 / versionCode 28
+version: 1.2.1+28
 
 environment:
   sdk: ^3.14.2
@@ -17,7 +17,13 @@ dependencies:
   geolocator: ^13.0.1
   intl: ^0.19.0
   # Home-screen widget bridge (Android AppWidget).
-  home_widget: ^0.7.0
+  # Pinned exactly (no caret) so the resolved native dependency tree is
+  # reproducible. Note: every home_widget from 0.5.0 up depends on
+  # androidx.glance:glance-appwidget:1.0.0, and glance 1.0.0 depends on
+  # androidx.work:work-runtime, which registers WorkManagerInitializer via
+  # androidx.startup. Downgrading home_widget does NOT remove WorkManager.
+  # The initializer is removed in AndroidManifest.xml instead.
+  home_widget: 0.7.0
   # Reads the installed versionName/versionCode for the in-app updater.
   package_info_plus: ^8.1.1
   # Opens the downloaded APK in the system installer.

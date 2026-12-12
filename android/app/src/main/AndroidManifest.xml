@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <!-- Weather data needs the network. -->
     <uses-permission android:name="android.permission.INTERNET"/>
     <!-- Location is used only to fetch weather for where you are. -->
@@ -14,6 +15,27 @@
         android:label="Cirra"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
+
+        <!-- WorkManager arrives transitively via home_widget 0.7.0 (which pulls
+             in Jetpack Glance, which pulls in WorkManager, which pulls in Room).
+             Cirra never uses it: CirraWidgetProvider is a plain AppWidgetProvider,
+             not a Glance one, and nothing calls WorkManager.getInstance().
+             Its androidx.startup initializer was constructing WorkDatabase during
+             ContentProvider.attachInfo and throwing, which killed the process
+             before Flutter started (install, then instant close, no frame drawn).
+             Removing just this initializer leaves every other startup initializer
+             in place. -->
+        <provider
+            android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup"
+            android:exported="false"
+            tools:node="merge">
+            <meta-data
+                android:name="androidx.work.WorkManagerInitializer"
+                android:value="androidx.startup"
+                tools:node="remove" />
+        </provider>
+
         <activity
             android:name=".MainActivity"
             android:exported="true"
