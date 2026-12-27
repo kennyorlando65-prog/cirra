@@ -641,10 +641,15 @@ class _AtmosphereViewState extends State<AtmosphereView>
         _particles.isNotEmpty) {
       return;
     }
+    if (kind == ParticleKind.none) {
+      _builtFor = ParticleKind.none;
+      _builtIntensity = intensity;
+      if (_particles.isNotEmpty) _particles.clear();
+      return;
+    }
     _builtFor = kind;
     _builtIntensity = intensity;
     _particles.clear();
-    if (kind == ParticleKind.none) return;
 
     // 60–120 particles, scaled by intensity. Hard cap keeps it smooth.
     final count = (60 + 60 * intensity).round().clamp(60, 120);
@@ -685,8 +690,8 @@ class _AtmosphereViewState extends State<AtmosphereView>
         if (size != _lastSize) {
           _lastSize = size;
           _builtFor = ParticleKind.none; // force a rebuild at the new size
-          _buildParticles(size);
         }
+        _buildParticles(size);
         return RepaintBoundary(
           // SizedBox.expand makes the paint surface exactly the parent's box,
           // so every layer spans the full width and height.

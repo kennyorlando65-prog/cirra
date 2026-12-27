@@ -77,6 +77,10 @@ class AppState extends ChangeNotifier {
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_kFahrenheit, value);
+    final b = weather.bundle;
+    if (b != null) {
+      await weather.onBundleUpdated?.call(b);
+    }
   }
 
   Future<void> setPlace(SavedPlace place) async {

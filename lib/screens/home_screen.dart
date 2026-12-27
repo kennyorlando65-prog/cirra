@@ -169,8 +169,16 @@ class _HomeScreenState extends State<HomeScreen>
       return;
     }
     if (_sheetIndex != null) {
-      // Already open: slide the content sideways, do not re-open.
-      setState(() => _sheetIndex = index);
+      // Already open (or mid-close): bring the sheet back forward and slide
+      // the content sideways.
+      setState(() {
+        _sheetIndex = index;
+        _dragOffset = 0;
+      });
+      if (_sheetCtrl.status != AnimationStatus.completed &&
+          _sheetCtrl.status != AnimationStatus.forward) {
+        _sheetCtrl.forward();
+      }
       if (_pageCtrl.hasClients) {
         _pageCtrl.animateToPage(
           index,
@@ -198,7 +206,10 @@ class _HomeScreenState extends State<HomeScreen>
     // Snapshot the sky once and blur it once — no live blur per frame.
     final img = await _captureFrosted();
     if (mounted && _sheetIndex != null) {
-      setState(() => _frosted = img);
+      setState(() {
+        _frosted?.dispose();
+        _frosted = img;
+      });
     } else {
       img?.dispose();
     }
@@ -206,7 +217,7 @@ class _HomeScreenState extends State<HomeScreen>
 
   void _closeSheet() {
     _sheetCtrl.reverse().whenComplete(() {
-      if (!mounted) return;
+      if (!mounted || _sheetCtrl.status != AnimationStatus.dismissed) return;
       setState(() {
         _sheetIndex = null;
         _dragOffset = 0;
@@ -234,6 +245,7 @@ class _HomeScreenState extends State<HomeScreen>
       );
       final pic = recorder.endRecording();
       final blurred = await pic.toImage(raw.width, raw.height);
+      pic.dispose();
       raw.dispose();
       return blurred;
     } catch (_) {
@@ -271,10 +283,13 @@ class _HomeScreenState extends State<HomeScreen>
     );
 
     final hour = bundle.hourAt(previewUtc);
-    final tempC = hour?.temperature ?? bundle.current.temperature;
+    final tempC = _scrubHours < 0.15
+        ? bundle.current.temperature
+        : (hour?.temperature ?? bundle.current.temperature);
 
     return Scaffold(
       body: Stack(
+        fit: StackFit.expand,
         children: [
           // The atmosphere never goes away.
           Positioned.fill(
@@ -302,6 +317,7 @@ class _HomeScreenState extends State<HomeScreen>
                     physics: const AlwaysScrollableScrollPhysics(),
                     child: ConstrainedBox(
                       constraints: BoxConstraints(
+                        minWidth: constraints.maxWidth,
                         minHeight: constraints.maxHeight,
                       ),
                       child: IntrinsicHeight(

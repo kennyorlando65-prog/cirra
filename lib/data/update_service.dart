@@ -171,7 +171,10 @@ class UpdateService {
     return _isNewer(a, b);
   }
 
+  static final _digitsOnly = RegExp(r'^\d+$');
+
   /// "1.2.0" or "v1.2.0" -> [1, 2, 0]. Ignores any "+build" suffix.
+  /// Rejects non-numeric tags (including prereleases and malformed strings).
   static List<int>? _parseVersion(String raw) {
     var s = raw.trim();
     if (s.startsWith('v') || s.startsWith('V')) s = s.substring(1);
@@ -180,8 +183,10 @@ class UpdateService {
     final parts = s.split('.');
     final out = <int>[];
     for (final p in parts) {
-      final n = int.tryParse(p.replaceAll(RegExp(r'[^0-9]'), ''));
-      out.add(n ?? 0);
+      if (p.isEmpty || !_digitsOnly.hasMatch(p)) return null;
+      final n = int.tryParse(p);
+      if (n == null) return null;
+      out.add(n);
     }
     return out.isEmpty ? null : out;
   }
@@ -264,7 +269,7 @@ Future<bool> showUpdateDialog(
   final progress = ValueNotifier<double>(0);
   if (!context.mounted) return false;
 
-  showDialog<void>(
+  final dialogFuture = showDialog<void>(
     context: context,
     barrierDismissible: false,
     builder: (ctx) => AlertDialog(
@@ -300,7 +305,7 @@ Future<bool> showUpdateDialog(
   );
 
   if (context.mounted) Navigator.of(context, rootNavigator: true).pop();
-  progress.dispose();
+  dialogFuture.whenComplete(progress.dispose);
 
   if (problem != null && context.mounted) {
     ScaffoldMessenger.of(context).showSnackBar(

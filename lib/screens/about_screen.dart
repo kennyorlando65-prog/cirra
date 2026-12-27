@@ -1,10 +1,33 @@
 import 'package:flutter/material.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 
 import '../theme.dart';
 
 /// Attribution is required: Open-Meteo data is CC BY 4.0.
-class AboutScreen extends StatelessWidget {
+class AboutScreen extends StatefulWidget {
   const AboutScreen({super.key});
+
+  @override
+  State<AboutScreen> createState() => _AboutScreenState();
+}
+
+class _AboutScreenState extends State<AboutScreen> {
+  String? _version;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadVersion();
+  }
+
+  Future<void> _loadVersion() async {
+    try {
+      final info = await PackageInfo.fromPlatform();
+      if (mounted) setState(() => _version = info.version);
+    } catch (_) {
+      // Ignore in tests or if package info is unavailable.
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -87,7 +110,7 @@ class AboutScreen extends StatelessWidget {
             onTap: () => showLicensePage(
               context: context,
               applicationName: 'Cirra',
-              applicationVersion: '1.0.0',
+              applicationVersion: _version,
               applicationLegalese:
                   'Weather data \u00a9 Open-Meteo contributors, CC BY 4.0.',
             ),
@@ -96,7 +119,7 @@ class AboutScreen extends StatelessWidget {
           const SizedBox(height: 40),
           Center(
             child: Text(
-              'Version 1.0.0',
+              _version == null ? 'Cirra' : 'Version $_version',
               style: CirraTheme.sheetLabel.copyWith(fontSize: 11),
             ),
           ),

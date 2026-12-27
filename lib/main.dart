@@ -31,7 +31,8 @@ Future<void> main() async {
   final state = await AppState.boot();
 
   // Every successful fetch also refreshes the home-screen widget.
-  state.weather.onBundleUpdated = WidgetService.update;
+  state.weather.onBundleUpdated = (bundle) =>
+      WidgetService.update(bundle, fahrenheit: state.fahrenheit);
 
   runApp(CirraApp(state: state));
 }

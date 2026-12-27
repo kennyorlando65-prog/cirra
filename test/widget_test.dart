@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:cirra/atmosphere/atmosphere.dart';
 import 'package:cirra/data/cache.dart';
 import 'package:cirra/data/location_service.dart';
 import 'package:cirra/data/open_meteo.dart';
@@ -12,6 +13,7 @@ import 'package:cirra/theme.dart';
 import 'package:cirra/util/format.dart';
 import 'package:cirra/util/headline.dart';
 import 'package:cirra/util/wmo.dart';
+import 'package:cirra/widgets/dock.dart';
 import 'package:cirra/widgets/scrubber.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -410,6 +412,52 @@ void main() {
       expect(c.error, isNull);
       expect(c.bundle?.placeName, 'Abuja');
     });
+
+    test('start() does not overwrite a city chosen while GPS is pending',
+        () async {
+      final api = _ControllableApi();
+      final loc = _ControllableLocation(api);
+      final c = WeatherController(
+        api: api,
+        cache: _RecordingCache(),
+        location: loc,
+      );
+
+      const abuja = SavedPlace(name: 'Abuja', latitude: 9.1, longitude: 7.4);
+      const lagos = SavedPlace(
+        name: 'Lagos',
+        latitude: 6.5,
+        longitude: 3.4,
+        isGps: true,
+      );
+
+      // First launch: start() waits on GPS.
+      final starting = c.start();
+      await Future<void>.delayed(Duration.zero);
+
+      // User picks Abuja manually while GPS is still pending.
+      final picking = c.setPlace(abuja);
+      await Future<void>.delayed(Duration.zero);
+      api.complete(0, _bundle(
+        dust: 10,
+        pm10: 20,
+        humidity: 60,
+        windDir: 180,
+        windSpeed: 5,
+        month: 12,
+        placeName: 'Abuja',
+      ));
+      await picking;
+
+      // GPS finishes late with Lagos — it must NOT overwrite Abuja.
+      loc.complete(const LocationResult.ok(lagos));
+      await starting;
+
+      expect(c.place?.name, 'Abuja');
+      expect(c.bundle?.placeName, 'Abuja');
+      expect(api.pending, 0);
+      expect(c.error, isNull);
+    });
   });
 
   // BUG 8: the in-app updater compares the GitHub release tag with the
@@ -439,6 +487,14 @@ void main() {
     test('a malformed tag is never treated as an update', () {
       expect(UpdateService.isNewerVersion('', '1.2.0'), isFalse);
       expect(UpdateService.isNewerVersion('latest', '1.2.0'), isFalse);
+      expect(UpdateService.isNewerVersion('release-2026', '1.2.0'), isFalse);
+      expect(UpdateService.isNewerVersion('v1..2', '1.2.0'), isFalse);
+      expect(UpdateService.isNewerVersion('1.2.', '1.2.0'), isFalse);
+    });
+
+    test('a prerelease tag is not treated as a newer stable release', () {
+      expect(UpdateService.isNewerVersion('v1.2.0-rc1', '1.2.0'), isFalse);
+      expect(UpdateService.isNewerVersion('v1.2.0-beta2', '1.2.1'), isFalse);
     });
   });
 
@@ -632,6 +688,98 @@ void main() {
       expect(find.byType(Scrubber), findsOneWidget);
       await tester.binding.setSurfaceSize(null);
     });
+
+    // Regression: HomeScreen's Stack was missing StackFit.expand and its
+    // ConstrainedBox had no minWidth, so the Stack shrank to the headline
+    // text width and left a bare navy strip down the right edge of the sky
+    // and dock.
+    testWidgets('atmosphere and dock span the full screen width',
+        (tester) async {
+      for (final size in [const Size(360, 800), const Size(412, 915)]) {
+        await tester.binding.setSurfaceSize(size);
+        await tester.pumpWidget(const SizedBox.shrink());
+        final state = AppState(
+          weather: _SeededController(_bundle(
+            dust: 5,
+            pm10: 10,
+            humidity: 80,
+            windDir: 200,
+            windSpeed: 5,
+            month: 7,
+            temp: 28,
+            code: 0,
+            cloud: 10,
+          )),
+          fahrenheit: false,
+        );
+        await tester.pumpWidget(CirraApp(state: state));
+        await tester.pump(const Duration(milliseconds: 200));
+
+        expect(tester.takeException(), isNull);
+        final sky = tester.getRect(find.byType(AtmosphereView));
+        expect(sky.left, 0);
+        expect(
+          sky.width,
+          size.width,
+          reason: 'atmosphere must fill the full width at $size',
+        );
+        expect(
+          sky.height,
+          size.height,
+          reason: 'atmosphere must fill the full height at $size',
+        );
+
+        final dock = tester.getRect(find.byType(Dock));
+        expect(dock.left, 0);
+        expect(
+          dock.width,
+          size.width,
+          reason: 'dock must span the full width at $size',
+        );
+      }
+      await tester.binding.setSurfaceSize(null);
+    });
+
+    // Regression: tapping another dock tab while a sheet was closing allowed
+    // the stale reverse animation's whenComplete callback to dismiss the new
+    // sheet.
+    testWidgets('switching dock tabs while closing keeps the new sheet open',
+        (tester) async {
+      await tester.binding.setSurfaceSize(const Size(412, 915));
+      await tester.pumpWidget(const SizedBox.shrink());
+      final state = AppState(
+        weather: _SeededController(_bundle(
+          dust: 20,
+          pm10: 30,
+          humidity: 70,
+          windDir: 200,
+          windSpeed: 9,
+          month: 12,
+        )),
+        fahrenheit: false,
+      );
+      await tester.pumpWidget(CirraApp(state: state));
+      await tester.pump(const Duration(milliseconds: 200));
+
+      await tester.tap(find.text('Hourly'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 700));
+      expect(find.text('NEXT 24 HOURS'), findsOneWidget);
+
+      await tester.tap(find.text('Hourly'));
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.tap(find.text('Forecast'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 800));
+
+      expect(tester.takeException(), isNull);
+      expect(
+        find.text('7 DAYS'),
+        findsOneWidget,
+        reason: 'a stale reverse animation must not close the new sheet',
+      );
+      await tester.binding.setSurfaceSize(null);
+    });
   });
 }
 
@@ -768,6 +916,20 @@ class _ControllableApi extends OpenMeteo {
 
   void fail(int index, Object error) {
     if (!_calls[index].isCompleted) _calls[index].completeError(error);
+  }
+}
+
+/// A [LocationService] whose GPS lookup stays in flight until resolved.
+class _ControllableLocation extends LocationService {
+  _ControllableLocation(super.api);
+
+  final Completer<LocationResult> _completer = Completer<LocationResult>();
+
+  @override
+  Future<LocationResult> currentPlace() => _completer.future;
+
+  void complete(LocationResult result) {
+    if (!_completer.isCompleted) _completer.complete(result);
   }
 }
 

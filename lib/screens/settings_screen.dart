@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 
 import '../state.dart';
 import '../theme.dart';
@@ -16,6 +17,22 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> {
   bool _busy = false;
+  String? _version;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadVersion();
+  }
+
+  Future<void> _loadVersion() async {
+    try {
+      final info = await PackageInfo.fromPlatform();
+      if (mounted) setState(() => _version = info.version);
+    } catch (_) {
+      // Ignore in tests or if package info is unavailable.
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -153,7 +170,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           const SizedBox(height: 30),
           Center(
             child: Text(
-              'Cirra 1.0.0',
+              _version == null ? 'Cirra' : 'Cirra $_version',
               style: CirraTheme.sheetLabel.copyWith(fontSize: 11),
             ),
           ),

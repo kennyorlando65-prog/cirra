@@ -1,6 +1,7 @@
 import 'package:home_widget/home_widget.dart';
 
 import '../models/weather.dart';
+import '../util/format.dart';
 import '../util/wmo.dart';
 
 /// Pushes the current conditions to the Android home-screen widget.
@@ -15,13 +16,16 @@ class WidgetService {
   static const _iosName = 'CirraWidget';
 
   /// Writes the bundle to the widget's storage and asks it to redraw.
-  static Future<void> update(WeatherBundle bundle) async {
+  static Future<void> update(
+    WeatherBundle bundle, {
+    bool fahrenheit = false,
+  }) async {
     try {
-      final today = bundle.today;
+      final today = bundle.daily.isEmpty ? null : bundle.today;
       await HomeWidget.saveWidgetData<String>('place', bundle.placeName);
       await HomeWidget.saveWidgetData<String>(
         'temp',
-        '${bundle.current.temperature.round()}\u00b0',
+        degrees(bundle.current.temperature, fahrenheit: fahrenheit),
       );
       await HomeWidget.saveWidgetData<String>(
         'condition',
@@ -29,11 +33,11 @@ class WidgetService {
       );
       await HomeWidget.saveWidgetData<String>(
         'high',
-        '${today.tempMax.round()}\u00b0',
+        today == null ? '--' : degrees(today.tempMax, fahrenheit: fahrenheit),
       );
       await HomeWidget.saveWidgetData<String>(
         'low',
-        '${today.tempMin.round()}\u00b0',
+        today == null ? '--' : degrees(today.tempMin, fahrenheit: fahrenheit),
       );
       await HomeWidget.saveWidgetData<String>(
         'code',

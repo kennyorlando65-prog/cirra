@@ -2,8 +2,8 @@ name: cirra
 description: "Cirra — a weather app that is mostly sky."
 publish_to: 'none'
 
-# versionName 1.2.1 / versionCode 28
-version: 1.2.1+28
+# versionName 1.2.2 / versionCode 29
+version: 1.2.2+29
 
 environment:
   sdk: ^3.14.2

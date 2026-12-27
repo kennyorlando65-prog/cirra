@@ -70,8 +70,15 @@ class WeatherController extends ChangeNotifier {
     if (_started) return;
     _started = true;
 
-    _bundle = await cache.read();
-    if (_bundle != null) notifyListeners();
+    final startRequestId = _requestId;
+    final cached = await cache.read();
+    if (_bundle == null && cached != null) {
+      _bundle = cached;
+      notifyListeners();
+    }
+
+    // A manual setPlace() won while reading the cache.
+    if (_requestId != startRequestId || _place != null) return;
 
     if (place != null) {
       _place = place;
@@ -80,6 +87,9 @@ class WeatherController extends ChangeNotifier {
     }
 
     final result = await location.currentPlace();
+    // A manual setPlace() won while waiting for GPS.
+    if (_requestId != startRequestId || _place != null) return;
+
     if (result.place != null) {
       _place = result.place;
       await refresh();
