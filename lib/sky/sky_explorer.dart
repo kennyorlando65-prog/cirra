@@ -381,7 +381,7 @@ class _SkyExplorerState extends State<SkyExplorer> {
           child: Text(
             line.name,
             style: const TextStyle(
-              color: Color(0xB3FFFFFF), fontSize: 10,
+              color: const Color(0xB3FFFFFF), fontSize: 10,
               fontWeight: FontWeight.w500, letterSpacing: 0.6,
             ),
             textAlign: TextAlign.center,

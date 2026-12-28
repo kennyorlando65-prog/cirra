@@ -42,84 +42,84 @@ class Colorish {
 ///
 /// Enough stars to draw a recognisable sky: the 20 brightest plus the
 /// constellation anchor stars so lines connect real stars. All offline.
-final List<SkyObject> brightStars = [
-  SkyObject(
+const List<SkyObject> brightStars = [
+  const SkyObject(
     kind: SkyObjectKind.star, name: 'Sirius', magnitude: -1.46,
     raDeg: 101.287, decDeg: -16.716, color: const Colorish(0xFFE4F9FF),
   ),
-  SkyObject(
+  const SkyObject(
     kind: SkyObjectKind.star, name: 'Canopus', magnitude: -0.74,
     raDeg: 95.988, decDeg: -52.696, color: const Colorish(0xFFE6F5FF),
   ),
-  SkyObject(
+  const SkyObject(
     kind: SkyObjectKind.star, name: 'Arcturus', magnitude: -0.05,
     raDeg: 213.915, decDeg: 19.182, color: const Colorish(0xFFFFD9A6),
   ),
-  SkyObject(
+  const SkyObject(
     kind: SkyObjectKind.star, name: 'Vega', magnitude: 0.03,
     raDeg: 279.234, decDeg: 38.784, color: const Colorish(0xFFDCE6FF),
   ),
-  SkyObject(
+  const SkyObject(
     kind: SkyObjectKind.star, name: 'Capella', magnitude: 0.08,
     raDeg: 79.171, decDeg: 45.998, color: const Colorish(0xFFF5EAD9),
   ),
-  SkyObject(
+  const SkyObject(
     kind: SkyObjectKind.star, name: 'Rigel', magnitude: 0.13,
     raDeg: 78.636, decDeg: -8.202, color: const Colorish(0xFFD9E8FF),
   ),
-  SkyObject(
+  const SkyObject(
     kind: SkyObjectKind.star, name: 'Procyon', magnitude: 0.34,
     raDeg: 114.825, decDeg: 5.225, color: const Colorish(0xFFF3F7FF),
   ),
-  SkyObject(
+  const SkyObject(
     kind: SkyObjectKind.star, name: 'Betelgeuse', magnitude: 0.42,
     raDeg: 88.793, decDeg: 7.407, color: const Colorish(0xFFFFE2C4),
   ),
-  SkyObject(
+  const SkyObject(
     kind: SkyObjectKind.star, name: 'Achernar', magnitude: 0.46,
     raDeg: 25.183, decDeg: -57.237, color: const Colorish(0xFFE2F0FF),
   ),
-  SkyObject(
+  const SkyObject(
     kind: SkyObjectKind.star, name: 'Hadar', magnitude: 0.61,
     raDeg: 216.973, decDeg: -60.373, color: const Colorish(0xFFDDF5FF),
   ),
-  SkyObject(
+  const SkyObject(
     kind: SkyObjectKind.star, name: 'Altair', magnitude: 0.77,
     raDeg: 297.696, decDeg: 8.868, color: const Colorish(0xFFE3F2FF),
   ),
-  SkyObject(
+  const SkyObject(
     kind: SkyObjectKind.star, name: 'Aldebaran', magnitude: 0.85,
     raDeg: 71.017, decDeg: 16.509, color: const Colorish(0xFFFFCD9E),
   ),
-  SkyObject(
+  const SkyObject(
     kind: SkyObjectKind.star, name: 'Spica', magnitude: 0.98,
     raDeg: 201.298, decDeg: -11.161, color: const Colorish(0xFFE3EBFF),
   ),
-  SkyObject(
+  const SkyObject(
     kind: SkyObjectKind.star, name: 'Antares', magnitude: 1.06,
     raDeg: 246.994, decDeg: -26.432, color: const Colorish(0xFFFFCFAD),
   ),
-  SkyObject(
+  const SkyObject(
     kind: SkyObjectKind.star, name: 'Pollux', magnitude: 1.14,
     raDeg: 116.329, decDeg: 28.026, color: const Colorish(0xFFFFDEAD),
   ),
-  SkyObject(
+  const SkyObject(
     kind: SkyObjectKind.star, name: 'Fomalhaut', magnitude: 1.16,
     raDeg: 344.410, decDeg: -29.632, color: const Colorish(0xFFE4F2FF),
   ),
-  SkyObject(
+  const SkyObject(
     kind: SkyObjectKind.star, name: 'Deneb', magnitude: 1.25,
     raDeg: 310.358, decDeg: 45.280, color: const Colorish(0xFFDCE6FF),
   ),
-  SkyObject(
+  const SkyObject(
     kind: SkyObjectKind.star, name: 'Mimosa', magnitude: 1.25,
     raDeg: 189.267, decDeg: -59.668, color: const Colorish(0xFFDFF9FF),
   ),
-  SkyObject(
+  const SkyObject(
     kind: SkyObjectKind.star, name: 'Regulus', magnitude: 1.36,
     raDeg: 152.089, decDeg: 11.967, color: const Colorish(0xFFFFE2C4),
   ),
-  SkyObject(
+  const SkyObject(
     kind: SkyObjectKind.star, name: 'Adhara', magnitude: 1.50,
     raDeg: 106.346, decDeg: -28.972, color: const Colorish(0xFFE2F3FF),
   ),
@@ -204,62 +204,62 @@ class ConstellationLine {
 
 /// Anchor stars referenced by constellation lines but not in the top-20.
 /// Added lazily so the catalogue stays small.
-final Map<String, SkyObject> _anchorStars = {
-  'Bellatrix': SkyObject(kind: SkyObjectKind.star, name: 'Bellatrix', magnitude: 1.64, raDeg: 81.282, decDeg: 6.349),
-  'Alnitak': SkyObject(kind: SkyObjectKind.star, name: 'Alnitak', magnitude: 1.74, raDeg: 86.571, decDeg: -1.942),
-  'Alnilam': SkyObject(kind: SkyObjectKind.star, name: 'Alnilam', magnitude: 1.69, raDeg: 85.977, decDeg: -1.172),
-  'Mintaka': SkyObject(kind: SkyObjectKind.star, name: 'Mintaka', magnitude: 2.23, raDeg: 83.982, decDeg: -0.299),
-  'Saiph': SkyObject(kind: SkyObjectKind.star, name: 'Saiph', magnitude: 2.07, raDeg: 83.686, decDeg: -9.698),
-  'Dubhe': SkyObject(kind: SkyObjectKind.star, name: 'Dubhe', magnitude: 1.81, raDeg: 165.936, decDeg: 61.576),
-  'Merak': SkyObject(kind: SkyObjectKind.star, name: 'Merak', magnitude: 2.37, raDeg: 165.457, decDeg: 56.381),
-  'Phecda': SkyObject(kind: SkyObjectKind.star, name: 'Phecda', magnitude: 2.44, raDeg: 173.635, decDeg: 53.695),
-  'Megrez': SkyObject(kind: SkyObjectKind.star, name: 'Megrez', magnitude: 3.31, raDeg: 183.165, decDeg: 57.023),
-  'Alioth': SkyObject(kind: SkyObjectKind.star, name: 'Alioth', magnitude: 1.76, raDeg: 193.356, decDeg: 55.953),
-  'Mizar': SkyObject(kind: SkyObjectKind.star, name: 'Mizar', magnitude: 2.23, raDeg: 201.062, decDeg: 54.926),
-  'Alkaid': SkyObject(kind: SkyObjectKind.star, name: 'Alkaid', magnitude: 1.86, raDeg: 210.082, decDeg: 49.313),
-  'Wezen': SkyObject(kind: SkyObjectKind.star, name: 'Wezen', magnitude: 1.83, raDeg: 106.181, decDeg: -26.382),
-  'Aludra': SkyObject(kind: SkyObjectKind.star, name: 'Aludra', magnitude: 2.45, raDeg: 119.454, decDeg: -29.265),
-  'Shaula': SkyObject(kind: SkyObjectKind.star, name: 'Shaula', magnitude: 1.62, raDeg: 263.342, decDeg: -37.006),
-  'Acrab': SkyObject(kind: SkyObjectKind.star, name: 'Acrab', magnitude: 2.63, raDeg: 240.432, decDeg: -19.339),
-  'Dschubba': SkyObject(kind: SkyObjectKind.star, name: 'Dschubba', magnitude: 2.30, raDeg: 239.386, decDeg: -22.253),
-  'Pi Scorpii': SkyObject(kind: SkyObjectKind.star, name: 'Pi Scorpii', magnitude: 2.89, raDeg: 252.205, decDeg: -17.418),
-  'Hyadum I': SkyObject(kind: SkyObjectKind.star, name: 'Hyadum I', magnitude: 3.42, raDeg: 75.695, decDeg: 14.293),
-  'Hyadum II': SkyObject(kind: SkyObjectKind.star, name: 'Hyadum II', magnitude: 3.40, raDeg: 78.072, decDeg: 14.605),
-  'Elnath': SkyObject(kind: SkyObjectKind.star, name: 'Elnath', magnitude: 1.65, raDeg: 84.559, decDeg: 28.598),
-  'Denebola': SkyObject(kind: SkyObjectKind.star, name: 'Denebola', magnitude: 2.14, raDeg: 218.406, decDeg: 14.572),
-  'Algieba': SkyObject(kind: SkyObjectKind.star, name: 'Algieba', magnitude: 2.61, raDeg: 152.600, decDeg: 19.841),
-  'Sulafat': SkyObject(kind: SkyObjectKind.star, name: 'Sulafat', magnitude: 3.26, raDeg: 290.162, decDeg: 32.512),
-  'Sheliak': SkyObject(kind: SkyObjectKind.star, name: 'Sheliak', magnitude: 3.52, raDeg: 286.346, decDeg: 33.160),
-  'Sadr': SkyObject(kind: SkyObjectKind.star, name: 'Sadr', magnitude: 2.23, raDeg: 305.339, decDeg: 40.236),
-  'Albireo': SkyObject(kind: SkyObjectKind.star, name: 'Albireo', magnitude: 3.05, raDeg: 292.687, decDeg: 27.960),
-  'Delta Cygni': SkyObject(kind: SkyObjectKind.star, name: 'Delta Cygni', magnitude: 2.87, raDeg: 304.921, decDeg: 45.094),
+const Map<String, SkyObject> _anchorStars = {
+  'Bellatrix': const SkyObject(kind: SkyObjectKind.star, name: 'Bellatrix', magnitude: 1.64, raDeg: 81.282, decDeg: 6.349),
+  'Alnitak': const SkyObject(kind: SkyObjectKind.star, name: 'Alnitak', magnitude: 1.74, raDeg: 86.571, decDeg: -1.942),
+  'Alnilam': const SkyObject(kind: SkyObjectKind.star, name: 'Alnilam', magnitude: 1.69, raDeg: 85.977, decDeg: -1.172),
+  'Mintaka': const SkyObject(kind: SkyObjectKind.star, name: 'Mintaka', magnitude: 2.23, raDeg: 83.982, decDeg: -0.299),
+  'Saiph': const SkyObject(kind: SkyObjectKind.star, name: 'Saiph', magnitude: 2.07, raDeg: 83.686, decDeg: -9.698),
+  'Dubhe': const SkyObject(kind: SkyObjectKind.star, name: 'Dubhe', magnitude: 1.81, raDeg: 165.936, decDeg: 61.576),
+  'Merak': const SkyObject(kind: SkyObjectKind.star, name: 'Merak', magnitude: 2.37, raDeg: 165.457, decDeg: 56.381),
+  'Phecda': const SkyObject(kind: SkyObjectKind.star, name: 'Phecda', magnitude: 2.44, raDeg: 173.635, decDeg: 53.695),
+  'Megrez': const SkyObject(kind: SkyObjectKind.star, name: 'Megrez', magnitude: 3.31, raDeg: 183.165, decDeg: 57.023),
+  'Alioth': const SkyObject(kind: SkyObjectKind.star, name: 'Alioth', magnitude: 1.76, raDeg: 193.356, decDeg: 55.953),
+  'Mizar': const SkyObject(kind: SkyObjectKind.star, name: 'Mizar', magnitude: 2.23, raDeg: 201.062, decDeg: 54.926),
+  'Alkaid': const SkyObject(kind: SkyObjectKind.star, name: 'Alkaid', magnitude: 1.86, raDeg: 210.082, decDeg: 49.313),
+  'Wezen': const SkyObject(kind: SkyObjectKind.star, name: 'Wezen', magnitude: 1.83, raDeg: 106.181, decDeg: -26.382),
+  'Aludra': const SkyObject(kind: SkyObjectKind.star, name: 'Aludra', magnitude: 2.45, raDeg: 119.454, decDeg: -29.265),
+  'Shaula': const SkyObject(kind: SkyObjectKind.star, name: 'Shaula', magnitude: 1.62, raDeg: 263.342, decDeg: -37.006),
+  'Acrab': const SkyObject(kind: SkyObjectKind.star, name: 'Acrab', magnitude: 2.63, raDeg: 240.432, decDeg: -19.339),
+  'Dschubba': const SkyObject(kind: SkyObjectKind.star, name: 'Dschubba', magnitude: 2.30, raDeg: 239.386, decDeg: -22.253),
+  'Pi Scorpii': const SkyObject(kind: SkyObjectKind.star, name: 'Pi Scorpii', magnitude: 2.89, raDeg: 252.205, decDeg: -17.418),
+  'Hyadum I': const SkyObject(kind: SkyObjectKind.star, name: 'Hyadum I', magnitude: 3.42, raDeg: 75.695, decDeg: 14.293),
+  'Hyadum II': const SkyObject(kind: SkyObjectKind.star, name: 'Hyadum II', magnitude: 3.40, raDeg: 78.072, decDeg: 14.605),
+  'Elnath': const SkyObject(kind: SkyObjectKind.star, name: 'Elnath', magnitude: 1.65, raDeg: 84.559, decDeg: 28.598),
+  'Denebola': const SkyObject(kind: SkyObjectKind.star, name: 'Denebola', magnitude: 2.14, raDeg: 218.406, decDeg: 14.572),
+  'Algieba': const SkyObject(kind: SkyObjectKind.star, name: 'Algieba', magnitude: 2.61, raDeg: 152.600, decDeg: 19.841),
+  'Sulafat': const SkyObject(kind: SkyObjectKind.star, name: 'Sulafat', magnitude: 3.26, raDeg: 290.162, decDeg: 32.512),
+  'Sheliak': const SkyObject(kind: SkyObjectKind.star, name: 'Sheliak', magnitude: 3.52, raDeg: 286.346, decDeg: 33.160),
+  'Sadr': const SkyObject(kind: SkyObjectKind.star, name: 'Sadr', magnitude: 2.23, raDeg: 305.339, decDeg: 40.236),
+  'Albireo': const SkyObject(kind: SkyObjectKind.star, name: 'Albireo', magnitude: 3.05, raDeg: 292.687, decDeg: 27.960),
+  'Delta Cygni': const SkyObject(kind: SkyObjectKind.star, name: 'Delta Cygni', magnitude: 2.87, raDeg: 304.921, decDeg: 45.094),
 };
 
 /// The naked-eye planets: their J2000 mean elements are good enough for a
 /// "where is it right now" sky map to within a few degrees — plenty for a
 /// calm weather-app sky.
-final List<SkyObject> planets = [
-  SkyObject(kind: SkyObjectKind.planet, name: 'Mercury', magnitude: 0.5, distanceAu: 0.39,
+const List<SkyObject> planets = [
+  const SkyObject(kind: SkyObjectKind.planet, name: 'Mercury', magnitude: 0.5, distanceAu: 0.39,
       radiusKm: 2440, color: const Colorish(0xFFA8A8A8), raDeg: 0, decDeg: 0),
-  SkyObject(kind: SkyObjectKind.planet, name: 'Venus', magnitude: -4.0, distanceAu: 0.72,
+  const SkyObject(kind: SkyObjectKind.planet, name: 'Venus', magnitude: -4.0, distanceAu: 0.72,
       radiusKm: 6052, color: const Colorish(0xFFFFE39E), raDeg: 0, decDeg: 0),
-  SkyObject(kind: SkyObjectKind.planet, name: 'Mars', magnitude: 1.0, distanceAu: 1.52,
+  const SkyObject(kind: SkyObjectKind.planet, name: 'Mars', magnitude: 1.0, distanceAu: 1.52,
       radiusKm: 3390, color: const Colorish(0xFFFF9E6B), raDeg: 0, decDeg: 0),
-  SkyObject(kind: SkyObjectKind.planet, name: 'Jupiter', magnitude: -2.0, distanceAu: 5.2,
+  const SkyObject(kind: SkyObjectKind.planet, name: 'Jupiter', magnitude: -2.0, distanceAu: 5.2,
       radiusKm: 69911, color: const Colorish(0xFFD2B48C), raDeg: 0, decDeg: 0),
-  SkyObject(kind: SkyObjectKind.planet, name: 'Saturn', magnitude: 1.0, distanceAu: 9.5,
+  const SkyObject(kind: SkyObjectKind.planet, name: 'Saturn', magnitude: 1.0, distanceAu: 9.5,
       radiusKm: 58232, color: const Colorish(0xFFEAD7A0), raDeg: 0, decDeg: 0),
 ];
 
 /// The Sun.
-final SkyObject theSun = SkyObject(
+const SkyObject theSun = const SkyObject(
   kind: SkyObjectKind.sun, name: 'Sun', magnitude: -26.74,
   raDeg: 0, decDeg: 0, radiusKm: 696340,
   color: const Colorish(0xFFFFF3D0),
 );
 
 /// The Moon.
-final SkyObject theMoon = SkyObject(
+const SkyObject theMoon = const SkyObject(
   kind: SkyObjectKind.moon, name: 'Moon', magnitude: -12.74,
   raDeg: 0, decDeg: 0, radiusKm: 1737,
   color: const Colorish(0xFFF2F6FF),
