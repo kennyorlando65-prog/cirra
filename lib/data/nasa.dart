@@ -2,8 +2,6 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
-import '../models/weather.dart';
-
 /// NASA EONET (Earth Observatory Natural Event Tracker) — keyless.
 ///
 /// Returns nearby natural events (dust storms, wildfires, severe storms,

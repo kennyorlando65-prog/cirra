@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -56,7 +57,7 @@ class SkyProjection {
     final dAz = p.dx * zoom;
     var az = norm360(centerAz + dAz);
     final alt = centerAlt - p.dy * zoom;
-    return (altitude: alt.clamp(-90, 90), azimuth: az);
+    return (alt.clamp(-90, 90), az);
   }
 
   bool visible(double altitude, double azimuth) {
@@ -92,7 +93,8 @@ class SkyExplorer extends StatefulWidget {
   State<SkyExplorer> createState() => _SkyExplorerState();
 }
 
-class _SkyExplorerState extends State<SkyExplorer> {
+class _SkyExplorerState extends State<SkyExplorer>
+    with SingleTickerProviderStateMixin {
   double _centerAz = 180.0;
   double _centerAlt = 12.0;
   double _zoom = 0.30;
@@ -101,7 +103,7 @@ class _SkyExplorerState extends State<SkyExplorer> {
   bool _followActive = false;
   double _heading = 0.0;
   double _tilt = 0.0;
-  StreamSubscription<MagEvent>? _magSub;
+  StreamSubscription<MagnetometerEvent>? _magSub;
   StreamSubscription<UserAccelerometerEvent>? _accelSub;
 
   double _scrubHours = 0;
@@ -162,7 +164,7 @@ class _SkyExplorerState extends State<SkyExplorer> {
   }
 
   void _startSensors() {
-    _magSub = magnetometerEvents().listen((e) {
+    _magSub = magnetometerEventStream().listen((e) {
       // Compass heading: atan2(y, x), 0 = north, clockwise.
       var h = math.atan2(e.y, e.x) * 180 / math.pi;
       if (h < 0) h += 360;
@@ -172,7 +174,7 @@ class _SkyExplorerState extends State<SkyExplorer> {
         _centerAz = norm360(h); // phone's heading = direction you face
       });
     });
-    _accelSub = userAccelerometerEvents().listen((e) {
+    _accelSub = userAccelerometerEventStream().listen((e) {
       // Tilt: how much the phone is tipped up from flat (toward the sky).
       // gravity z is roughly -9.8 when flat facing up; tilting up lifts the top.
       final tilt = math.atan2(e.z, math.sqrt(e.x * e.x + e.y * e.y)) * 180 / math.pi;

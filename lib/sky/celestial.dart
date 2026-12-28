@@ -289,8 +289,8 @@ double norm180(double d) {
 /// Good to ~0.1 arcsecond over a few decades — plenty for our purposes.
 double gmst(DateTime utc) {
   // Julian date.
-  final y = utc.year.toDouble();
-  final m = utc.month.toDouble();
+  var y = utc.year.toDouble();
+  var m = utc.month.toDouble();
   var d = utc.day.toDouble();
   if (m <= 2) { y -= 1; m += 12; }
   final a = (y / 100).floor();
@@ -497,7 +497,7 @@ double lst(DateTime utc, double longitude) => norm360(gmst(utc) + longitude);
     (math.sin(rad(-0.833)) - math.sin(rad(decDeg)) * math.sin(rad(latDeg))) /
         (math.cos(rad(decDeg)) * math.cos(rad(latDeg))),
   );
-  ha = math.isNaN(ha) ? 0 : ha;
+  ha = ha.isNaN ? 0 : ha;
 
   var transitLST = norm360(raDeg);
   var riseLST = norm360(raDeg - deg(ha));
@@ -547,7 +547,7 @@ double lst(DateTime utc, double longitude) => norm360(gmst(utc) + longitude);
 /// Returns every Sun/Moon/planet/star with horizontal coordinates, filtered to
 /// above-horizon objects when [onlyAbove] is true, plus constellation lines.
 class LiveSky {
-  final List<SkyObject> objects; // with horizontal coords attached via [SkyPosition]
+  final List<SkyPosition> objects; // each holds the SkyObject plus its computed coords
   final List<ConstellationPosition> lines;
   final DateTime atUtc;
   final double latitude;

@@ -15,7 +15,7 @@ class Dock extends StatelessWidget {
     _DockItem(Icons.schedule_rounded, 'Hourly'),
     _DockItem(Icons.calendar_today_rounded, 'Forecast'),
     _DockItem(Icons.air_rounded, 'Air'),
-    _DockItem(Icons.telescope_rounded, 'Sky'),
+    _DockItem(Icons.explore_rounded, 'Sky'),
     _DockItem(Icons.tune_rounded, 'Details'),
   ];
 
