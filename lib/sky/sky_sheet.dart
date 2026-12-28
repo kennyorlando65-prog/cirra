@@ -358,7 +358,7 @@ class _NasaNoteCard extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(Icons.public_rounded, size: 16, color: Color(0xFF9CC8F0)),
+          const Icon(Icons.public_rounded, size: 16, color: const Color(0xFF9CC8F0)),
           const SizedBox(width: 8),
           Expanded(
             child: Text(

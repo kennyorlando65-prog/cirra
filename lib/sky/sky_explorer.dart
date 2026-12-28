@@ -546,8 +546,6 @@ class _DomePainter extends CustomPainter {
       old.nightVision != nightVision || old.night != night;
 }
 
-double clamp01(double v) => v.clamp(0.0, 1.0);
-
 class _CompassRose extends StatelessWidget {
   final double centerAz;
   const _CompassRose({required this.centerAz});
