@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../data/nasa.dart';
 import '../models/weather.dart';
+import '../screens/sheets.dart';
 import '../theme.dart';
 import '../util/format.dart';
+import '../util/headline.dart';
 import '../sky/celestial.dart';
 import '../sky/sky_explorer.dart';
 
@@ -102,14 +104,14 @@ class _SkySheetState extends State<SkySheet> {
                       color: CirraTheme.inkFaint, fontSize: 12.5),
                   )
                 else
-                  ...bodies.map((b) => _BodyRow(body: b)).toList(),
+                  ...bodies.map((b) => _BodyRow(body: b, bundle: widget.bundle)).toList(),
 
                 const SizedBox(height: 24),
 
                 // Open the full-screen explorer.
                 _Button(
                   label: 'Open full sky',
-                  icon: Icons.telescope_rounded,
+                  icon: Icons.explore_rounded,
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute(
                       builder: (_) => SkyExplorerPage(
@@ -212,7 +214,8 @@ class _VerdictCard extends StatelessWidget {
 
 class _BodyRow extends StatelessWidget {
   final VisibleBody body;
-  const _BodyRow({required this.body});
+  final WeatherBundle bundle;
+  const _BodyRow({required this.body, required this.bundle});
 
   @override
   Widget build(BuildContext context) {
@@ -256,13 +259,13 @@ class _BodyRow extends StatelessWidget {
               children: [
                 if (body.rise != null)
                   Text(
-                    'Rises ${timeLabel(widget.bundle.local(body.rise!))}',
+                    'Rises ${timeLabel(bundle.local(body.rise!))}',
                     style: CirraTheme.sheetLabel.copyWith(
                       fontSize: 11, color: CirraTheme.inkSoft),
                   ),
                 if (body.set != null)
                   Text(
-                    'Sets ${timeLabel(widget.bundle.local(body.set!))}',
+                    'Sets ${timeLabel(bundle.local(body.set!))}',
                     style: CirraTheme.sheetLabel.copyWith(
                       fontSize: 11, color: CirraTheme.inkFaint),
                   ),
@@ -449,7 +452,7 @@ StargazingVerdict stargazingVerdict({
       title: 'Stargazing: good',
       body: 'Fairly clear. Bright planets and the Moon will show through.',
       color: const Color(0xFF9CC8F0),
-      icon: Icons.twilight_rounded,
+      icon: Icons.nightlight_round,
       signals: signals,
     );
   }
@@ -466,7 +469,7 @@ StargazingVerdict stargazingVerdict({
     title: 'Stargazing: poor',
     body: 'Not tonight — cloud cover or haze will block the view.',
     color: const Color(0xFFC9A46A),
-    icon: Icons.cloudy_rounded,
+    icon: Icons.cloud,
     signals: signals,
   );
 }
