@@ -562,6 +562,7 @@ void main() {
         'Hourly': 'NEXT 24 HOURS',
         'Forecast': '7 DAYS',
         'Air': 'AIR',
+        'Sky': 'SKY',
         'Details': 'DETAILS',
       };
 

@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../theme.dart';
 
-/// The four-icon dock at the bottom of the home screen.
+/// The dock at the bottom of the home screen.
 ///
 /// Tapping an icon opens the matching sheet; tapping the active icon closes it.
 class Dock extends StatelessWidget {
@@ -15,6 +15,7 @@ class Dock extends StatelessWidget {
     _DockItem(Icons.schedule_rounded, 'Hourly'),
     _DockItem(Icons.calendar_today_rounded, 'Forecast'),
     _DockItem(Icons.air_rounded, 'Air'),
+    _DockItem(Icons.telescope_rounded, 'Sky'),
     _DockItem(Icons.tune_rounded, 'Details'),
   ];
 

@@ -13,6 +13,7 @@ import '../util/format.dart';
 import '../util/headline.dart';
 import '../widgets/dock.dart';
 import '../widgets/scrubber.dart';
+import '../sky/sky_sheet.dart';
 import 'city_search.dart';
 import 'settings_screen.dart';
 import 'sheets.dart';
@@ -623,6 +624,10 @@ class _HomeScreenState extends State<HomeScreen>
                                       fahrenheit: widget.state.fahrenheit,
                                     ),
                                     AirSheet(
+                                      bundle: bundle,
+                                      harmattan: harmattan,
+                                    ),
+                                    SkySheet(
                                       bundle: bundle,
                                       harmattan: harmattan,
                                     ),

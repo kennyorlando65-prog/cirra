@@ -12,6 +12,9 @@ class AppState extends ChangeNotifier {
   static const _kFahrenheit = 'cirra.fahrenheit';
   static const _kPlace = 'cirra.place';
   static const _kLastFix = 'cirra.lastFixAt';
+  static const _kConstellationLabels = 'cirra.constellationLabels';
+  static const _kConstellationArt = 'cirra.constellationArt';
+  static const _kNightVision = 'cirra.nightVision';
 
   /// How far you have to move before a resume re-detects your city.
   static const double _moveThresholdMetres = 5000;
@@ -23,6 +26,15 @@ class AppState extends ChangeNotifier {
 
   bool _fahrenheit;
   bool get fahrenheit => _fahrenheit;
+
+  bool _constellationLabels;
+  bool get constellationLabels => _constellationLabels;
+
+  bool _constellationArt;
+  bool get constellationArt => _constellationArt;
+
+  bool _nightVision;
+  bool get nightVision => _nightVision;
 
   SavedPlace? _place;
   SavedPlace? get place => _place;
@@ -36,9 +48,15 @@ class AppState extends ChangeNotifier {
   AppState({
     required this.weather,
     required bool fahrenheit,
+    bool constellationLabels = true,
+    bool constellationArt = true,
+    bool nightVision = false,
     SavedPlace? place,
     DateTime? lastFixAt,
   })  : _fahrenheit = fahrenheit,
+        _constellationLabels = constellationLabels,
+        _constellationArt = constellationArt,
+        _nightVision = nightVision,
         _place = place,
         _lastFixAt = lastFixAt;
 
@@ -46,6 +64,10 @@ class AppState extends ChangeNotifier {
   static Future<AppState> boot() async {
     final prefs = await SharedPreferences.getInstance();
     final fahrenheit = prefs.getBool(_kFahrenheit) ?? false;
+
+    final constellationLabels = prefs.getBool(_kConstellationLabels) ?? true;
+    final constellationArt = prefs.getBool(_kConstellationArt) ?? true;
+    final nightVision = prefs.getBool(_kNightVision) ?? false;
 
     SavedPlace? place;
     final raw = prefs.getString(_kPlace);
@@ -66,8 +88,11 @@ class AppState extends ChangeNotifier {
     return AppState(
       weather: WeatherController(),
       fahrenheit: fahrenheit,
+      constellationLabels: constellationLabels,
+      constellationArt: constellationArt,
+      nightVision: nightVision,
       place: place,
-      lastFixAt: lastFix,
+      lastFixAt: lastFixAt,
     );
   }
 
@@ -81,6 +106,30 @@ class AppState extends ChangeNotifier {
     if (b != null) {
       await weather.onBundleUpdated?.call(b);
     }
+  }
+
+  Future<void> setConstellationLabels(bool value) async {
+    if (_constellationLabels == value) return;
+    _constellationLabels = value;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_kConstellationLabels, value);
+  }
+
+  Future<void> setConstellationArt(bool value) async {
+    if (_constellationArt == value) return;
+    _constellationArt = value;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_kConstellationArt, value);
+  }
+
+  Future<void> setNightVision(bool value) async {
+    if (_nightVision == value) return;
+    _nightVision = value;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_kNightVision, value);
   }
 
   Future<void> setPlace(SavedPlace place) async {

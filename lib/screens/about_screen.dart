@@ -98,6 +98,18 @@ class _AboutScreenState extends State<AboutScreen> {
           const _Body('Internet \u2014 to fetch the forecast.'),
 
           const SizedBox(height: 30),
+          const _Heading('NASA'),
+          const _Body(
+            'Nearby natural events (dust, wildfire, storm) come from NASA '
+            'EONET, and space-weather notes come from NASA DONKI. Both are '
+            'keyless, public NASA services. Attribution: NASA GSFC.',
+          ),
+          const SizedBox(height: 10),
+          const _Link(url: 'https://eonet.gsfc.nasa.gov/'),
+          const SizedBox(height: 6),
+          const _Link(url: 'https://api.donki.nasa.gov/'),
+
+          const SizedBox(height: 30),
           const _Heading('OPEN SOURCE'),
           const _Body(
             'Cirra is built with Flutter and a handful of open-source '

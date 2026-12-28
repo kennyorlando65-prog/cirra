@@ -2,8 +2,8 @@ name: cirra
 description: "Cirra — a weather app that is mostly sky."
 publish_to: 'none'
 
-# versionName 1.2.2 / versionCode 29
-version: 1.2.2+29
+# versionName 1.3.0 / versionCode 30
+version: 1.3.0+30
 
 environment:
   sdk: ^3.14.2
@@ -29,6 +29,8 @@ dependencies:
   # Opens the downloaded APK in the system installer.
   open_filex: ^4.5.0
   path_provider: ^2.1.4
+  # Compass + tilt for the optional "Follow phone" mode in the sky explorer.
+  sensors_plus: ^6.0.0
 
 dev_dependencies:
   flutter_test:

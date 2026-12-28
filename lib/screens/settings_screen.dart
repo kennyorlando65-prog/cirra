@@ -5,8 +5,7 @@ import '../state.dart';
 import '../theme.dart';
 import 'about_screen.dart';
 import 'city_search.dart';
-
-/// Settings are deliberately tiny: units, city, About.
+/// Settings are deliberately tiny: units, city, sky display, About.
 class SettingsScreen extends StatefulWidget {
   final AppState state;
   const SettingsScreen({super.key, required this.state});
@@ -148,6 +147,34 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ),
           const SizedBox(height: 26),
+          const _SectionLabel('SKY DISPLAY'),
+          _Card(
+            child: Column(
+              children: [
+                _BoolRow(
+                  label: 'Constellation labels',
+                  subtitle: 'Name the patterns in the sky explorer',
+                  value: s.constellationLabels,
+                  onChanged: s.setConstellationLabels,
+                ),
+                const Divider(color: CirraTheme.glassBorder, height: 1),
+                _BoolRow(
+                  label: 'Constellation art',
+                  subtitle: 'Stick-figure lines between stars',
+                  value: s.constellationArt,
+                  onChanged: s.setConstellationArt,
+                ),
+                const Divider(color: CirraTheme.glassBorder, height: 1),
+                _BoolRow(
+                  label: 'Night vision',
+                  subtitle: 'Red-safe dim display for stargazing',
+                  value: s.nightVision,
+                  onChanged: s.setNightVision,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 30),
           const _SectionLabel('ABOUT'),
           _Card(
             child: ListTile(
@@ -254,6 +281,67 @@ class _Card extends StatelessWidget {
         border: Border.all(color: CirraTheme.glassBorder),
       ),
       child: child,
+    );
+  }
+}
+
+class _BoolRow extends StatelessWidget {
+  final String label;
+  final String subtitle;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  const _BoolRow({
+    required this.label,
+    required this.subtitle,
+    required this.value,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      title: Text(
+        label,
+        style: const TextStyle(color: CirraTheme.ink, fontSize: 14.5),
+      ),
+      subtitle: Text(
+        subtitle,
+        style: CirraTheme.sheetLabel.copyWith(fontSize: 11.5),
+      ),
+      trailing: _BoolToggle(value: value, onChanged: onChanged),
+    );
+  }
+}
+
+class _BoolToggle extends StatelessWidget {
+  final bool value;
+  final ValueChanged<bool> onChanged;
+  const _BoolToggle({required this.value, required this.onChanged});
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: () => onChanged(!value),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        width: 40, height: 22,
+        decoration: BoxDecoration(
+          color: value ? CirraTheme.accent : CirraTheme.inkFaint,
+          borderRadius: BorderRadius.circular(11),
+        ),
+        child: Align(
+          alignment: value ? Alignment.centerRight : Alignment.centerLeft,
+          child: Container(
+            margin: const EdgeInsets.all(2),
+            width: 18, height: 18,
+            decoration: const BoxDecoration(
+              color: CirraTheme.bg, shape: BoxShape.circle,
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
